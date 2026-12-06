@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import androidx.activity.ComponentActivity
@@ -36,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.example.model.AppFilter
 import com.example.model.PerformanceMode
 import com.example.model.SettingsTab
@@ -48,12 +50,17 @@ import com.example.ui.screens.GameSpaceHomeScreen
 import com.example.ui.screens.SettingsOverlayScreen
 import com.example.ui.theme.EspaceGamingProTheme
 import com.example.ui.theme.ObsidianBg
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
     private var isUserServiceBound = false
+    private var isBindingInProgress = false
+    private var bindTimeoutJob: Job? = null
 
     private val userServiceArgs by lazy {
         Shizuku.UserServiceArgs(
@@ -61,12 +68,14 @@ class MainActivity : ComponentActivity() {
         )
             .daemon(false)
             .processNameSuffix("gameboost_service")
-            .debuggable(BuildConfig.DEBUG)
+            .debuggable(false)
             .version(BuildConfig.VERSION_CODE)
     }
 
     private val userServiceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            bindTimeoutJob?.cancel()
+            isBindingInProgress = false
             val aidlService = IGameBoostService.Stub.asInterface(service)
             if (aidlService != null) {
                 isUserServiceBound = true
@@ -80,7 +89,9 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            bindTimeoutJob?.cancel()
             isUserServiceBound = false
+            isBindingInProgress = false
             val next = computeBaseShizukuState()
             viewModel.onUserServiceDisconnected(next)
         }
@@ -91,7 +102,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private val binderDeadListener = Shizuku.OnBinderDeadListener {
+        bindTimeoutJob?.cancel()
         isUserServiceBound = false
+        isBindingInProgress = false
         viewModel.onUserServiceDisconnected(ShizukuConnectionState.NotRunning)
     }
 
@@ -99,8 +112,9 @@ class MainActivity : ComponentActivity() {
         Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
             if (requestCode == SHIZUKU_PERMISSION_REQUEST_CODE) {
                 if (grantResult == PackageManager.PERMISSION_GRANTED) {
-                    bindGameBoostUserService()
+                    bindGameBoostUserService(forceRetry = false)
                 } else {
+                    isBindingInProgress = false
                     viewModel.updateShizukuState(ShizukuConnectionState.Unauthorized)
                 }
             }
@@ -139,6 +153,7 @@ class MainActivity : ComponentActivity() {
                     onSelectSettingsTab = viewModel::selectSettingsTab,
                     onOpenShizukuApp = ::openShizukuApp,
                     onRequestShizukuPermission = ::requestShizukuPermission,
+                    onRetryShizukuBind = { bindGameBoostUserService(forceRetry = true) },
                     onSelectGame = viewModel::selectGame,
                     onSelectPerformanceMode = viewModel::selectPerformanceMode,
                     onToggleDnd = viewModel::setEnableDnd,
@@ -173,6 +188,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        bindTimeoutJob?.cancel()
         Shizuku.removeBinderReceivedListener(binderReceivedListener)
         Shizuku.removeBinderDeadListener(binderDeadListener)
         Shizuku.removeRequestPermissionResultListener(requestPermissionResultListener)
@@ -197,19 +213,23 @@ class MainActivity : ComponentActivity() {
         val baseState = computeBaseShizukuState()
         when (baseState) {
             ShizukuConnectionState.NotRunning -> {
+                bindTimeoutJob?.cancel()
                 isUserServiceBound = false
+                isBindingInProgress = false
                 viewModel.onUserServiceDisconnected(ShizukuConnectionState.NotRunning)
             }
 
             ShizukuConnectionState.Unauthorized -> {
+                bindTimeoutJob?.cancel()
                 isUserServiceBound = false
+                isBindingInProgress = false
                 viewModel.onUserServiceDisconnected(ShizukuConnectionState.Unauthorized)
             }
 
             ShizukuConnectionState.Binding -> {
-                if (!isUserServiceBound) {
+                if (!isUserServiceBound && !isBindingInProgress) {
                     viewModel.updateShizukuState(ShizukuConnectionState.Binding)
-                    bindGameBoostUserService()
+                    bindGameBoostUserService(forceRetry = false)
                 }
             }
 
@@ -229,7 +249,7 @@ class MainActivity : ComponentActivity() {
         }.getOrDefault(false)
 
         if (alreadyGranted) {
-            bindGameBoostUserService()
+            bindGameBoostUserService(forceRetry = true)
         } else {
             runCatching {
                 Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST_CODE)
@@ -239,19 +259,62 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun bindGameBoostUserService() {
-        if (isUserServiceBound) return
+    private fun bindGameBoostUserService(forceRetry: Boolean) {
+        if (isUserServiceBound && !forceRetry) return
+        if (isBindingInProgress && !forceRetry) return
+
+        val binderAlive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+        if (!binderAlive) {
+            isBindingInProgress = false
+            isUserServiceBound = false
+            viewModel.onUserServiceDisconnected(ShizukuConnectionState.NotRunning)
+            return
+        }
+
+        if (forceRetry) {
+            unbindGameBoostUserService()
+        }
+
+        isBindingInProgress = true
+        viewModel.updateShizukuState(ShizukuConnectionState.Binding)
+
         runCatching {
             Shizuku.bindUserService(userServiceArgs, userServiceConnection)
+            scheduleBindWatchdog()
         }.onFailure { err ->
             isUserServiceBound = false
+            isBindingInProgress = false
             viewModel.showMessage("Erreur liaison Shizuku : ${err.message ?: "inconnue"}")
             viewModel.updateShizukuState(computeBaseShizukuState())
         }
     }
 
+    private fun scheduleBindWatchdog() {
+        bindTimeoutJob?.cancel()
+        bindTimeoutJob = lifecycleScope.launch {
+            delay(4_500L)
+            if (!isUserServiceBound && isBindingInProgress) {
+                isBindingInProgress = false
+                val base = computeBaseShizukuState()
+                if (base == ShizukuConnectionState.Binding) {
+                    bindGameBoostUserService(forceRetry = true)
+                    delay(4_500L)
+                    if (!isUserServiceBound) {
+                        isBindingInProgress = false
+                        viewModel.showMessage(
+                            "Shizuku met du temps à répondre. Vérifiez que Shizuku a le démarrage automatique (MIUI) et appuyez sur Réessayer."
+                        )
+                    }
+                } else {
+                    viewModel.updateShizukuState(base)
+                }
+            }
+        }
+    }
+
     private fun unbindGameBoostUserService() {
-        if (!isUserServiceBound) return
+        bindTimeoutJob?.cancel()
+        isBindingInProgress = false
         runCatching {
             Shizuku.unbindUserService(userServiceArgs, userServiceConnection, true)
         }
@@ -276,10 +339,32 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun launchAppByPackage(pkg: String): Boolean {
-        val launchIntent = packageManager.getLaunchIntentForPackage(pkg) ?: return false
-        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val directIntent = packageManager.getLaunchIntentForPackage(pkg)
+        if (directIntent != null) {
+            directIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (runCatching { startActivity(directIntent) }.isSuccess) {
+                return true
+            }
+        }
+
+        // Fallback via explicit MAIN/LAUNCHER query for MIUI / Redmi devices
+        val queryIntent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setPackage(pkg)
+        val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.queryIntentActivities(queryIntent, PackageManager.ResolveInfoFlags.of(0L))
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.queryIntentActivities(queryIntent, 0)
+        }
+        val activityInfo = resolved.firstOrNull()?.activityInfo ?: return false
+        val fallbackIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            component = ComponentName(activityInfo.packageName, activityInfo.name)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         return runCatching {
-            startActivity(launchIntent)
+            startActivity(fallbackIntent)
             true
         }.getOrDefault(false)
     }
@@ -313,6 +398,7 @@ private fun EspaceGamingProRoot(
     onSelectSettingsTab: (SettingsTab) -> Unit,
     onOpenShizukuApp: () -> Unit,
     onRequestShizukuPermission: () -> Unit,
+    onRetryShizukuBind: () -> Unit,
     onSelectGame: (String) -> Unit,
     onSelectPerformanceMode: (PerformanceMode) -> Unit,
     onToggleDnd: (Boolean) -> Unit,
@@ -354,6 +440,7 @@ private fun EspaceGamingProRoot(
                 uiState = uiState,
                 onOpenShizukuApp = onOpenShizukuApp,
                 onRequestShizukuPermission = onRequestShizukuPermission,
+                onRetryShizukuBind = onRetryShizukuBind,
                 onOpenSettings = { onOpenSettings(SettingsTab.OPTIONS) },
                 onOpenAppsPicker = { onOpenSettings(SettingsTab.ALL_APPS) },
                 onSelectGame = onSelectGame,
@@ -376,6 +463,7 @@ private fun EspaceGamingProRoot(
                     onSelectSettingsTab = onSelectSettingsTab,
                     onOpenShizukuApp = onOpenShizukuApp,
                     onRequestShizukuPermission = onRequestShizukuPermission,
+                    onRetryShizukuBind = onRetryShizukuBind,
                     onToggleDnd = onToggleDnd,
                     onToggleDeepFreeze = onToggleDeepFreeze,
                     onToggleDownscale80 = onToggleDownscale80,

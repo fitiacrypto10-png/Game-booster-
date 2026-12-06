@@ -1,5 +1,6 @@
 package com.example.shizuku
 
+import android.content.Context
 import androidx.annotation.Keep
 import com.example.IGameBoostService
 import kotlin.system.exitProcess
@@ -9,6 +10,9 @@ class GameBoostUserService : IGameBoostService.Stub {
 
     @Keep
     constructor() : super()
+
+    @Keep
+    constructor(@Suppress("UNUSED_PARAMETER") context: Context) : super()
 
     @Keep
     override fun destroy() {

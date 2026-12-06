@@ -217,6 +217,7 @@ fun HyperDynamicIsland(
     isBoosting: Boolean,
     onOpenShizukuApp: () -> Unit,
     onRequestPermission: () -> Unit,
+    onRetryBind: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val pillColor by animateColorAsState(
@@ -235,6 +236,7 @@ fun HyperDynamicIsland(
         isBoosting -> null
         state is ShizukuConnectionState.NotRunning -> onOpenShizukuApp
         state is ShizukuConnectionState.Unauthorized -> onRequestPermission
+        state is ShizukuConnectionState.Binding -> onRetryBind
         else -> null
     }
 

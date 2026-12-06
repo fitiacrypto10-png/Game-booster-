@@ -91,6 +91,7 @@ fun GameSpaceHomeScreen(
     uiState: GamingUiState,
     onOpenShizukuApp: () -> Unit,
     onRequestShizukuPermission: () -> Unit,
+    onRetryShizukuBind: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAppsPicker: () -> Unit,
     onSelectGame: (String) -> Unit,
@@ -175,7 +176,8 @@ fun GameSpaceHomeScreen(
                     state = uiState.shizukuState,
                     isBoosting = uiState.isBoostRunning,
                     onOpenShizukuApp = onOpenShizukuApp,
-                    onRequestPermission = onRequestShizukuPermission
+                    onRequestPermission = onRequestShizukuPermission,
+                    onRetryBind = onRetryShizukuBind
                 )
 
                 // Frosted Glass Action Buttons
@@ -353,11 +355,9 @@ fun GameSpaceHomeScreen(
                             )
                         }
 
-                        // Glowing Shimmer Launch Button
-                        val isShizukuReady = uiState.shizukuState is ShizukuConnectionState.Ready
+                        // Glowing Shimmer Launch Button (never blocked by Shizuku state)
                         val canLaunch = !uiState.isBoostRunning &&
                             !uiState.isRestoreRunning &&
-                            isShizukuReady &&
                             selectedGame != null
 
                         HyperLaunchButton(

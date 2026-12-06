@@ -48,10 +48,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -90,6 +90,7 @@ fun SettingsOverlayScreen(
     onSelectSettingsTab: (SettingsTab) -> Unit,
     onOpenShizukuApp: () -> Unit,
     onRequestShizukuPermission: () -> Unit,
+    onRetryShizukuBind: () -> Unit,
     onToggleDnd: (Boolean) -> Unit,
     onToggleDeepFreeze: (Boolean) -> Unit,
     onToggleDownscale80: (Boolean) -> Unit,
@@ -123,53 +124,63 @@ fun SettingsOverlayScreen(
         )
 
         Row(modifier = Modifier.fillMaxSize()) {
-            NavigationRail(
-                containerColor = GlassFillStrong,
-                modifier = Modifier.fillMaxHeight()
+            Surface(
+                color = GlassFillStrong,
+                modifier = Modifier
+                    .width(92.dp)
+                    .fillMaxHeight()
             ) {
-                Spacer(modifier = Modifier.height(8.dp))
-                HyperGlassSurface(
-                    shape = CircleShape,
-                    fillColor = GlassFill,
+                Column(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .hyperBounceClick(onClick = onClose)
-                        .testTag("settings_back_button")
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.settings_back),
-                        tint = Color.White,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
+                    HyperGlassSurface(
+                        shape = CircleShape,
+                        fillColor = GlassFill,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .hyperBounceClick(onClick = onClose)
+                            .testTag("settings_back_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.settings_back),
+                            tint = Color.White,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
 
-                SettingsTab.entries.forEach { tab ->
-                    val selected = uiState.activeSettingsTab == tab
-                    NavigationRailItem(
-                        selected = selected,
-                        onClick = { onSelectSettingsTab(tab) },
-                        icon = {
-                            Icon(
-                                imageVector = settingsTabIcon(tab),
-                                contentDescription = settingsTabLabel(tab)
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = settingsTabLabel(tab),
-                                maxLines = 1
-                            )
-                        },
-                        colors = NavigationRailItemDefaults.colors(
-                            selectedIconColor = Color.White,
-                            selectedTextColor = ElectricCyan,
-                            indicatorColor = ElectricCyan.copy(alpha = 0.25f)
-                        ),
-                        modifier = Modifier.testTag("settings_tab_${tab.name.lowercase()}")
-                    )
+                    SettingsTab.entries.forEach { tab ->
+                        val selected = uiState.activeSettingsTab == tab
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick = { onSelectSettingsTab(tab) },
+                            icon = {
+                                Icon(
+                                    imageVector = settingsTabIcon(tab),
+                                    contentDescription = settingsTabLabel(tab)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = settingsTabLabel(tab),
+                                    maxLines = 1
+                                )
+                            },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = Color.White,
+                                selectedTextColor = ElectricCyan,
+                                indicatorColor = ElectricCyan.copy(alpha = 0.25f)
+                            ),
+                            modifier = Modifier.testTag("settings_tab_${tab.name.lowercase()}")
+                        )
+                    }
                 }
             }
 
@@ -220,6 +231,7 @@ fun SettingsOverlayScreen(
                             uiState = uiState,
                             onOpenShizukuApp = onOpenShizukuApp,
                             onRequestShizukuPermission = onRequestShizukuPermission,
+                            onRetryShizukuBind = onRetryShizukuBind,
                             onToggleDnd = onToggleDnd,
                             onToggleDeepFreeze = onToggleDeepFreeze,
                             onToggleDownscale80 = onToggleDownscale80,
@@ -271,6 +283,7 @@ private fun SettingsOptionsContent(
     uiState: GamingUiState,
     onOpenShizukuApp: () -> Unit,
     onRequestShizukuPermission: () -> Unit,
+    onRetryShizukuBind: () -> Unit,
     onToggleDnd: (Boolean) -> Unit,
     onToggleDeepFreeze: (Boolean) -> Unit,
     onToggleDownscale80: (Boolean) -> Unit,
@@ -297,7 +310,8 @@ private fun SettingsOptionsContent(
         ShizukuStatusBanner(
             state = uiState.shizukuState,
             onOpenShizukuApp = onOpenShizukuApp,
-            onRequestPermission = onRequestShizukuPermission
+            onRequestPermission = onRequestShizukuPermission,
+            onRetryBind = onRetryShizukuBind
         )
 
         // Redmi Note 8 Pro / MIUI Anti-Lag Kit Card

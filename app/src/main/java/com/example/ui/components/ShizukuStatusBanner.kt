@@ -48,6 +48,7 @@ fun ShizukuStatusBanner(
     state: ShizukuConnectionState,
     onOpenShizukuApp: () -> Unit,
     onRequestPermission: () -> Unit,
+    onRetryBind: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val accentColor by animateColorAsState(
@@ -203,7 +204,26 @@ fun ShizukuStatusBanner(
                     }
                 }
 
-                is ShizukuConnectionState.Binding -> Unit
+                is ShizukuConnectionState.Binding -> {
+                    Button(
+                        onClick = onRetryBind,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("retry_shizuku_button"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ElectricCyan.copy(alpha = 0.2f),
+                            contentColor = ElectricCyan
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text(
+                            text = "Réessayer",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
     }

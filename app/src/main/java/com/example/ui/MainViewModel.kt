@@ -420,12 +420,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             showMessage(app.getString(R.string.select_game_first_error))
             return
         }
+        if (state.isBoostRunning || state.isRestoreRunning) return
+
         val service = gameBoostService
         if (service == null || state.shizukuState !is ShizukuConnectionState.Ready) {
-            showMessage(app.getString(R.string.shizuku_required_error))
+            val launched = launchApp(gamePkg)
+            if (launched) {
+                showMessage("Jeu lancé (moteur ADB Shizuku en attente).")
+            } else {
+                val gameName = state.installedApps.find { it.packageName == gamePkg }?.label ?: gamePkg
+                showMessage(app.getString(R.string.launch_failed_error, gameName))
+            }
             return
         }
-        if (state.isBoostRunning || state.isRestoreRunning) return
 
         viewModelScope.launch {
             _uiState.update { it.copy(isBoostRunning = true) }
