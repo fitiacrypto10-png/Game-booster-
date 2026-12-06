@@ -133,7 +133,7 @@ fun SettingsOverlayScreen(
                 color = GlassFillStrong,
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                 modifier = Modifier
-                    .width(86.dp)
+                    .width(94.dp)
                     .fillMaxHeight()
             ) {
                 Column(
@@ -294,7 +294,7 @@ private fun HyperSidebarTab(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 7.dp),
+                .padding(horizontal = 2.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
@@ -307,8 +307,8 @@ private fun HyperSidebarTab(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
+                    fontSize = 9.5.sp,
+                    lineHeight = 11.sp,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                 ),
                 color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,

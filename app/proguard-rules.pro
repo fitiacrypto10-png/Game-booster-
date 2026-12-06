@@ -26,3 +26,7 @@
     *;
 }
 -dontwarn rikka.shizuku.**
+-keep class moe.shizuku.** {
+    *;
+}
+-dontwarn moe.shizuku.**

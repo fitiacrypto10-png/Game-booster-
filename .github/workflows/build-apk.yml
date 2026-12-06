@@ -37,7 +37,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --tests "com.example.BoostCommandBuilderTest" --tests "com.example.GitHubUpdateRepositoryTest"
+        run: ./gradlew testDebugUnitTest --tests "com.example.BoostCommandBuilderTest" --tests "com.example.GitHubUpdateRepositoryTest" --tests "com.example.ShizukuEngineTest"
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug

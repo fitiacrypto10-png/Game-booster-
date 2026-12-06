@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
     private var isUserServiceBound = false
+    private var isDirectShellActive = false
     private var isBindingInProgress = false
     private var hasAutoPromptedPermission = false
     private var permissionRequestResultReceived = false
@@ -89,6 +90,7 @@ class MainActivity : ComponentActivity() {
             val aidlService = IGameBoostService.Stub.asInterface(service)
             if (aidlService != null) {
                 isUserServiceBound = true
+                isDirectShellActive = false
                 val uid = runCatching { Shizuku.getUid() }.getOrDefault(2000)
                 val apiVersion = runCatching { Shizuku.getVersion() }.getOrDefault(13)
                 viewModel.onUserServiceConnected(
@@ -107,8 +109,10 @@ class MainActivity : ComponentActivity() {
             bindTimeoutJob?.cancel()
             isUserServiceBound = false
             isBindingInProgress = false
-            val next = computeBaseShizukuState()
-            viewModel.onUserServiceDisconnected(next)
+            if (!isDirectShellActive) {
+                val next = computeBaseShizukuState()
+                viewModel.onUserServiceDisconnected(next)
+            }
         }
     }
 
@@ -119,6 +123,7 @@ class MainActivity : ComponentActivity() {
     private val binderDeadListener = Shizuku.OnBinderDeadListener {
         bindTimeoutJob?.cancel()
         isUserServiceBound = false
+        isDirectShellActive = false
         isBindingInProgress = false
         viewModel.onUserServiceDisconnected(ShizukuConnectionState.NotRunning)
     }
@@ -297,6 +302,7 @@ class MainActivity : ComponentActivity() {
             ShizukuConnectionState.NotRunning -> {
                 bindTimeoutJob?.cancel()
                 isUserServiceBound = false
+                isDirectShellActive = false
                 isBindingInProgress = false
                 viewModel.onUserServiceDisconnected(ShizukuConnectionState.NotRunning)
             }
@@ -304,6 +310,7 @@ class MainActivity : ComponentActivity() {
             is ShizukuConnectionState.Unauthorized -> {
                 bindTimeoutJob?.cancel()
                 isUserServiceBound = false
+                isDirectShellActive = false
                 isBindingInProgress = false
                 viewModel.onUserServiceDisconnected(baseState)
             }
@@ -311,12 +318,13 @@ class MainActivity : ComponentActivity() {
             is ShizukuConnectionState.BindingTimeout -> {
                 bindTimeoutJob?.cancel()
                 isUserServiceBound = false
+                isDirectShellActive = false
                 isBindingInProgress = false
                 viewModel.onUserServiceDisconnected(baseState)
             }
 
             ShizukuConnectionState.Binding -> {
-                if (!isUserServiceBound && !isBindingInProgress) {
+                if (!isUserServiceBound && !isDirectShellActive && !isBindingInProgress) {
                     viewModel.updateShizukuState(ShizukuConnectionState.Binding)
                     bindGameBoostUserService(forceRetry = false)
                 }
@@ -422,7 +430,7 @@ class MainActivity : ComponentActivity() {
     private fun scheduleBindWatchdog() {
         bindTimeoutJob?.cancel()
         bindTimeoutJob = lifecycleScope.launch {
-            delay(3_200L)
+            delay(1_200L)
             if (isUserServiceBound) return@launch
 
             val base = computeBaseShizukuState()
@@ -432,18 +440,23 @@ class MainActivity : ComponentActivity() {
                 return@launch
             }
 
-            // If UserService IPC is delayed on MIUI, test direct Shizuku shell fallback immediately
+            // If UserService IPC is delayed/blocked on MIUI (LoadedApk NPE), use IShizukuService.newProcess
             if (tryActivateDirectShellFallback()) {
                 isBindingInProgress = false
                 return@launch
             }
 
-            delay(3_000L)
-            if (!isUserServiceBound) {
+            delay(3_200L)
+            if (!isUserServiceBound && !isDirectShellActive) {
+                if (tryActivateDirectShellFallback()) {
+                    isBindingInProgress = false
+                    return@launch
+                }
                 isBindingInProgress = false
+                val detail = ShizukuDirectShell.lastErrorMessage?.let { " ($it)" }.orEmpty()
                 viewModel.updateShizukuState(
                     ShizukuConnectionState.BindingTimeout(
-                        "Le service Shizuku ne répond pas sur cet appareil. Vérifiez l'autorisation dans Shizuku et le démarrage automatique MIUI."
+                        "Le service Shizuku ne répond pas sur cet appareil$detail. Vérifiez l'autorisation dans Shizuku et le démarrage automatique MIUI."
                     )
                 )
             }
@@ -455,6 +468,7 @@ class MainActivity : ComponentActivity() {
             ShizukuDirectShell.testAvailable()
         }
         if (!ok) return false
+        isDirectShellActive = true
         val uid = runCatching { Shizuku.getUid() }.getOrDefault(2000)
         val apiVersion = runCatching { Shizuku.getVersion() }.getOrDefault(13)
         viewModel.onUserServiceConnected(
@@ -469,6 +483,7 @@ class MainActivity : ComponentActivity() {
     private fun unbindGameBoostUserService() {
         bindTimeoutJob?.cancel()
         isBindingInProgress = false
+        isDirectShellActive = false
         runCatching {
             Shizuku.unbindUserService(userServiceArgs, userServiceConnection, true)
         }
