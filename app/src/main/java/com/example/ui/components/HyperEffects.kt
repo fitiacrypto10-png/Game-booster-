@@ -218,12 +218,14 @@ fun HyperDynamicIsland(
     onOpenShizukuApp: () -> Unit,
     onRequestPermission: () -> Unit,
     onRetryBind: () -> Unit,
+    onOpenHelper: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val pillColor by animateColorAsState(
         targetValue = when {
             isBoosting -> ElectricCyan
             state is ShizukuConnectionState.NotRunning -> CrimsonAlert
+            state is ShizukuConnectionState.BindingTimeout -> CrimsonAlert
             state is ShizukuConnectionState.Unauthorized -> AmberBoost
             state is ShizukuConnectionState.Binding -> ElectricCyan
             else -> NeonEmerald
@@ -232,16 +234,20 @@ fun HyperDynamicIsland(
         label = "island_color"
     )
 
-    val onClickAction: (() -> Unit)? = when {
-        isBoosting -> null
-        state is ShizukuConnectionState.NotRunning -> onOpenShizukuApp
+    val onClickAction: () -> Unit = when {
+        isBoosting -> ({})
+        state is ShizukuConnectionState.NotRunning -> onOpenHelper
         state is ShizukuConnectionState.Unauthorized -> onRequestPermission
         state is ShizukuConnectionState.Binding -> onRetryBind
-        else -> null
+        state is ShizukuConnectionState.BindingTimeout -> onOpenHelper
+        else -> onOpenHelper
     }
 
     val stateKey = when {
         isBoosting -> "boosting"
+        state is ShizukuConnectionState.Unauthorized -> "Unauthorized"
+        state is ShizukuConnectionState.BindingTimeout -> "BindingTimeout"
+        state is ShizukuConnectionState.Ready -> "Ready"
         else -> state::class.simpleName ?: "unknown"
     }
 
@@ -252,23 +258,16 @@ fun HyperDynamicIsland(
             width = 1.dp,
             brush = Brush.horizontalGradient(
                 listOf(
-                    pillColor.copy(alpha = 0.75f),
+                    pillColor.copy(alpha = 0.85f),
                     Color.White.copy(alpha = 0.25f),
-                    pillColor.copy(alpha = 0.75f)
+                    pillColor.copy(alpha = 0.85f)
                 )
             )
         ),
         modifier = modifier
             .heightIn(min = 42.dp)
-            .then(
-                if (onClickAction != null) {
-                    Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .hyperBounceClick(onClick = onClickAction)
-                } else {
-                    Modifier
-                }
-            )
+            .clip(RoundedCornerShape(999.dp))
+            .hyperBounceClick(enabled = !isBoosting, onClick = onClickAction)
             .testTag("compact_shizuku_pill")
     ) {
         AnimatedContent(
@@ -294,14 +293,16 @@ fun HyperDynamicIsland(
                             text = stringResource(R.string.btn_boosting),
                             style = MaterialTheme.typography.labelMedium,
                             color = ElectricCyan,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
 
                     "NotRunning" -> {
                         Icon(
                             imageVector = Icons.Rounded.ErrorOutline,
-                            contentDescription = stringResource(R.string.shizuku_action_open_app),
+                            contentDescription = stringResource(R.string.shizuku_status_not_running),
                             tint = CrimsonAlert,
                             modifier = Modifier.size(16.dp)
                         )
@@ -309,7 +310,9 @@ fun HyperDynamicIsland(
                             text = stringResource(R.string.shizuku_action_open_app),
                             style = MaterialTheme.typography.labelMedium,
                             color = CrimsonAlert,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
 
@@ -324,22 +327,42 @@ fun HyperDynamicIsland(
                             text = stringResource(R.string.shizuku_action_authorize),
                             style = MaterialTheme.typography.labelMedium,
                             color = AmberBoost,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
 
                     "Binding" -> {
-                        Icon(
-                            imageVector = Icons.Rounded.Bolt,
-                            contentDescription = stringResource(R.string.shizuku_status_binding),
-                            tint = ElectricCyan,
-                            modifier = Modifier.size(16.dp)
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = ElectricCyan
                         )
                         Text(
                             text = stringResource(R.string.shizuku_status_binding),
                             style = MaterialTheme.typography.labelMedium,
                             color = ElectricCyan,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
+
+                    "BindingTimeout" -> {
+                        Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = stringResource(R.string.shizuku_status_timeout),
+                            tint = CrimsonAlert,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.shizuku_status_timeout),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = CrimsonAlert,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
 
@@ -351,11 +374,14 @@ fun HyperDynamicIsland(
                             tint = NeonEmerald,
                             modifier = Modifier.size(16.dp)
                         )
+                        val suffix = if (readyState?.isFallbackDirectShell == true) "Direct" else "uid=${readyState?.uid ?: 2000}"
                         Text(
-                            text = "${stringResource(R.string.shizuku_status_ready)} • uid=${readyState?.uid ?: 2000}",
+                            text = "${stringResource(R.string.shizuku_status_ready)} • $suffix",
                             style = MaterialTheme.typography.labelMedium,
                             color = Color.White,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
                 }

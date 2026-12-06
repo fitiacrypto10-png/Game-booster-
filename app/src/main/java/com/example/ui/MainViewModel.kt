@@ -38,6 +38,8 @@ data class GamingUiState(
     val activeSettingsTab: SettingsTab = SettingsTab.OPTIONS,
     val performanceMode: PerformanceMode = PerformanceMode.BALANCED,
     val shizukuState: ShizukuConnectionState = ShizukuConnectionState.NotRunning,
+    val showShizukuHelperDialog: Boolean = false,
+    val isShizukuInstalled: Boolean = true,
     val deviceSnapshot: DeviceHardwareSnapshot,
     val installedApps: List<InstalledAppInfo> = emptyList(),
     val pinnedGamePackages: Set<String> = emptySet(),
@@ -198,20 +200,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(snackbarMessage = message) }
     }
 
+    fun setShowShizukuHelperDialog(visible: Boolean) {
+        _uiState.update { it.copy(showShizukuHelperDialog = visible) }
+    }
+
+    fun setShizukuInstalled(installed: Boolean) {
+        _uiState.update { it.copy(isShizukuInstalled = installed) }
+    }
+
     fun updateShizukuState(state: ShizukuConnectionState) {
         _uiState.update { it.copy(shizukuState = state) }
     }
 
-    fun onUserServiceConnected(service: IGameBoostService, uid: Int, apiVersion: Int) {
+    fun onUserServiceConnected(
+        service: IGameBoostService,
+        uid: Int,
+        apiVersion: Int,
+        isFallbackDirectShell: Boolean = false
+    ) {
         gameBoostService = service
         _uiState.update {
             it.copy(
-                shizukuState = ShizukuConnectionState.Ready(uid = uid, apiVersion = apiVersion)
+                shizukuState = ShizukuConnectionState.Ready(
+                    uid = uid,
+                    apiVersion = apiVersion,
+                    isFallbackDirectShell = isFallbackDirectShell
+                ),
+                showShizukuHelperDialog = false
             )
         }
+        val modeLabel = if (isFallbackDirectShell) "mode direct shell" else "UserService IPC"
         appendTerminalLog(
             command = null,
-            output = "Service Shizuku connecté (uid=$uid, API v$apiVersion)."
+            output = "Service Shizuku connecté ($modeLabel, uid=$uid, API v$apiVersion)."
         )
     }
 

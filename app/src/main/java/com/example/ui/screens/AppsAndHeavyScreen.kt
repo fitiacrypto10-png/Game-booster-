@@ -248,8 +248,8 @@ private fun HeavyAppsConfigCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        color = com.example.ui.theme.GlassFillStrong,
+        border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f))
     ) {
         Column(
             modifier = Modifier
@@ -341,12 +341,14 @@ private fun HeavyAppsConfigCard(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ElectricCyan,
-                        contentColor = OnElectricCyan
+                        contentColor = OnElectricCyan,
+                        disabledContainerColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f),
+                        disabledContentColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.38f)
                     )
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.add_package_button))
+                    Text(stringResource(R.string.add_package_button), maxLines = 1)
                 }
             }
         }
@@ -365,13 +367,13 @@ private fun InstalledAppRow(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = if (isSelectedGame) {
-            ElectricCyan.copy(alpha = 0.12f)
+            ElectricCyan.copy(alpha = 0.14f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainer
+            com.example.ui.theme.GlassFillStrong
         },
         border = BorderStroke(
             1.dp,
-            if (isSelectedGame) ElectricCyan else MaterialTheme.colorScheme.outline
+            if (isSelectedGame) ElectricCyan else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f)
         )
     ) {
         Row(
@@ -409,6 +411,7 @@ private fun InstalledAppRow(
                                 text = stringResource(R.string.badge_game_detected),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = NeonEmerald,
+                                maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -444,16 +447,16 @@ private fun InstalledAppRow(
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isSelectedGame) NeonEmerald else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    containerColor = if (isSelectedGame) NeonEmerald else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f),
                     contentColor = if (isSelectedGame) com.example.ui.theme.OnNeonEmerald else ElectricCyan
                 )
             ) {
                 if (isSelectedGame) {
                     Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.badge_active_game), style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.badge_active_game), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 } else {
-                    Text(stringResource(R.string.action_select_as_game), style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.action_select_as_game), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 }
             }
         }

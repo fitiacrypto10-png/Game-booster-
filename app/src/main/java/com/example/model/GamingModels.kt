@@ -4,9 +4,14 @@ import android.graphics.drawable.Drawable
 
 sealed class ShizukuConnectionState {
     data object NotRunning : ShizukuConnectionState()
-    data object Unauthorized : ShizukuConnectionState()
+    data class Unauthorized(val rationale: Boolean = false) : ShizukuConnectionState()
     data object Binding : ShizukuConnectionState()
-    data class Ready(val uid: Int, val apiVersion: Int) : ShizukuConnectionState()
+    data class BindingTimeout(val reason: String) : ShizukuConnectionState()
+    data class Ready(
+        val uid: Int,
+        val apiVersion: Int,
+        val isFallbackDirectShell: Boolean = false
+    ) : ShizukuConnectionState()
 }
 
 enum class PerformanceMode {

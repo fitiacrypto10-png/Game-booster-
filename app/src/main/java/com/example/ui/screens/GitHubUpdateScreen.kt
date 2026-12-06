@@ -144,7 +144,9 @@ fun GitHubUpdateScreen(
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = ElectricCyan,
-                            contentColor = OnElectricCyan
+                            contentColor = OnElectricCyan,
+                            disabledContainerColor = Color.White.copy(alpha = 0.08f),
+                            disabledContentColor = Color.White.copy(alpha = 0.38f)
                         )
                     ) {
                         if (isChecking) {
@@ -154,7 +156,7 @@ fun GitHubUpdateScreen(
                                 color = OnElectricCyan
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.github_checking))
+                            Text(stringResource(R.string.github_checking), maxLines = 1)
                         } else {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
@@ -162,7 +164,7 @@ fun GitHubUpdateScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.github_check_button))
+                            Text(stringResource(R.string.github_check_button), maxLines = 1)
                         }
                     }
                 }

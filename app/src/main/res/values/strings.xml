@@ -9,10 +9,10 @@
     <!-- Navigation & Paramètres -->
     <string name="settings_title">Paramètres</string>
     <string name="settings_back">Retour</string>
-    <string name="settings_tab_options">Boost &amp; Système</string>
-    <string name="settings_tab_heavy">Applis Lourdes</string>
-    <string name="settings_tab_apps">Bibliothèque</string>
-    <string name="settings_tab_terminal">Terminal ADB</string>
+    <string name="settings_tab_options">Boost</string>
+    <string name="settings_tab_heavy">Lourdes</string>
+    <string name="settings_tab_apps">Jeux</string>
+    <string name="settings_tab_terminal">Terminal</string>
     <string name="settings_tab_updates">Mises à jour</string>
     <string name="btn_replay_intro">Rejouer l\'animation d\'entrée</string>
     <string name="btn_add_game">Jeux / Applis</string>
@@ -42,15 +42,18 @@
 
     <!-- Statut Shizuku -->
     <string name="shizuku_status_not_running">Shizuku inactif</string>
-    <string name="shizuku_status_not_running_desc">Démarrez le service Shizuku (ADB sans fil ou PC) pour activer le moteur.</string>
+    <string name="shizuku_status_not_running_desc">Ouvrez Shizuku et démarrez le service (Débogage sans fil ou ADB) puis revenez ici.</string>
     <string name="shizuku_action_open_app">Ouvrir Shizuku</string>
     <string name="shizuku_status_unauthorized">Autorisation requise</string>
-    <string name="shizuku_status_unauthorized_desc">Autorisez l\'accès Shizuku en un clic pour exécuter les optimisations ADB.</string>
+    <string name="shizuku_status_unauthorized_desc">Appuyez sur Autoriser Shizuku. Si MIUI bloque la fenêtre, autorisez l\'app directement dans Shizuku.</string>
     <string name="shizuku_action_authorize">1. Autoriser Shizuku</string>
     <string name="shizuku_status_binding">Connexion ADB…</string>
+    <string name="shizuku_status_timeout">Connexion IPC bloquée</string>
     <string name="shizuku_status_ready">ADB Prêt</string>
     <string name="shizuku_status_ready_desc">Moteur ADB actif • Privilèges shell (uid=%1$d)</string>
     <string name="shizuku_not_installed_msg">Application Shizuku introuvable. Installez Shizuku depuis Google Play ou GitHub.</string>
+    <string name="shizuku_helper_title">Assistant de connexion Shizuku</string>
+    <string name="shizuku_helper_miui_tip">Astuce Xiaomi / MIUI : dans Paramètres → Applications → Shizuku, activez « Démarrage automatique » et « Afficher les fenêtres pop-up en arrière-plan », ou autorisez Espace Gaming Pro manuellement dans Shizuku → Applications autorisées.</string>
 
     <!-- Écran Principal Game Space -->
     <string name="hero_badge">MOTEUR GAMING ADB</string>

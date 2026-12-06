@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,8 +50,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -63,7 +63,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.AppFilter
 import com.example.model.SettingsTab
@@ -91,6 +94,7 @@ fun SettingsOverlayScreen(
     onOpenShizukuApp: () -> Unit,
     onRequestShizukuPermission: () -> Unit,
     onRetryShizukuBind: () -> Unit,
+    onOpenShizukuHelper: () -> Unit,
     onToggleDnd: (Boolean) -> Unit,
     onToggleDeepFreeze: (Boolean) -> Unit,
     onToggleDownscale80: (Boolean) -> Unit,
@@ -124,25 +128,27 @@ fun SettingsOverlayScreen(
         )
 
         Row(modifier = Modifier.fillMaxSize()) {
+            // Compact HyperOS Glass Sidebar — fits all 5 tabs cleanly on 360dp+ landscape screens
             Surface(
                 color = GlassFillStrong,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                 modifier = Modifier
-                    .width(92.dp)
+                    .width(86.dp)
                     .fillMaxHeight()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     HyperGlassSurface(
                         shape = CircleShape,
                         fillColor = GlassFill,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .hyperBounceClick(onClick = onClose)
                             .testTag("settings_back_button")
@@ -154,31 +160,17 @@ fun SettingsOverlayScreen(
                             modifier = Modifier.align(Alignment.Center)
                         )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
+
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
 
                     SettingsTab.entries.forEach { tab ->
                         val selected = uiState.activeSettingsTab == tab
-                        NavigationRailItem(
+                        HyperSidebarTab(
+                            icon = settingsTabIcon(tab),
+                            label = settingsTabLabel(tab),
                             selected = selected,
                             onClick = { onSelectSettingsTab(tab) },
-                            icon = {
-                                Icon(
-                                    imageVector = settingsTabIcon(tab),
-                                    contentDescription = settingsTabLabel(tab)
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = settingsTabLabel(tab),
-                                    maxLines = 1
-                                )
-                            },
-                            colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = Color.White,
-                                selectedTextColor = ElectricCyan,
-                                indicatorColor = ElectricCyan.copy(alpha = 0.25f)
-                            ),
-                            modifier = Modifier.testTag("settings_tab_${tab.name.lowercase()}")
+                            tag = "settings_tab_${tab.name.lowercase()}"
                         )
                     }
                 }
@@ -188,8 +180,8 @@ fun SettingsOverlayScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -199,21 +191,24 @@ fun SettingsOverlayScreen(
                     Text(
                         text = "${stringResource(R.string.settings_title)} • ${settingsTabLabel(uiState.activeSettingsTab)}",
                         style = MaterialTheme.typography.titleLarge,
-                        color = Color.White
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                    HyperGlassSurface(
+
+                    Surface(
                         shape = RoundedCornerShape(999.dp),
-                        fillColor = GlassFill,
-                        modifier = Modifier
-                            .heightIn(min = 44.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .hyperBounceClick(onClick = onClose)
+                        color = GlassFill,
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
                     ) {
                         Text(
-                            text = stringResource(R.string.settings_back),
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "${uiState.deviceSnapshot.device} • Android ${uiState.deviceSnapshot.androidVersion}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = JetBrainsMonoFontFamily,
                             color = ElectricCyan,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
                 }
@@ -232,6 +227,7 @@ fun SettingsOverlayScreen(
                             onOpenShizukuApp = onOpenShizukuApp,
                             onRequestShizukuPermission = onRequestShizukuPermission,
                             onRetryShizukuBind = onRetryShizukuBind,
+                            onOpenShizukuHelper = onOpenShizukuHelper,
                             onToggleDnd = onToggleDnd,
                             onToggleDeepFreeze = onToggleDeepFreeze,
                             onToggleDownscale80 = onToggleDownscale80,
@@ -277,6 +273,52 @@ fun SettingsOverlayScreen(
     }
 }
 
+@Composable
+private fun HyperSidebarTab(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    tag: String
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .hyperBounceClick(pressedScale = 0.94f, onClick = onClick)
+            .testTag(tag),
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) ElectricCyan.copy(alpha = 0.22f) else Color.Transparent,
+        border = if (selected) BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.55f)) else null
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (selected) ElectricCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                ),
+                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsOptionsContent(
@@ -284,6 +326,7 @@ private fun SettingsOptionsContent(
     onOpenShizukuApp: () -> Unit,
     onRequestShizukuPermission: () -> Unit,
     onRetryShizukuBind: () -> Unit,
+    onOpenShizukuHelper: () -> Unit,
     onToggleDnd: (Boolean) -> Unit,
     onToggleDeepFreeze: (Boolean) -> Unit,
     onToggleDownscale80: (Boolean) -> Unit,
@@ -301,6 +344,9 @@ private fun SettingsOptionsContent(
     val usedRatio = ((dev.totalRamMb - dev.availableRamMb).toFloat() / dev.totalRamMb.toFloat())
         .coerceIn(0.05f, 1f)
 
+    val darkDisabledText = Color.White.copy(alpha = 0.40f)
+    val darkDisabledBg = Color.White.copy(alpha = 0.08f)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -311,10 +357,10 @@ private fun SettingsOptionsContent(
             state = uiState.shizukuState,
             onOpenShizukuApp = onOpenShizukuApp,
             onRequestPermission = onRequestShizukuPermission,
-            onRetryBind = onRetryShizukuBind
+            onRetryBind = onRetryShizukuBind,
+            onOpenHelper = onOpenShizukuHelper
         )
 
-        // Redmi Note 8 Pro / MIUI Anti-Lag Kit Card
         HyperGlassSurface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
@@ -381,7 +427,9 @@ private fun SettingsOptionsContent(
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = ElectricCyan,
-                            contentColor = OnElectricCyan
+                            contentColor = OnElectricCyan,
+                            disabledContainerColor = darkDisabledBg,
+                            disabledContentColor = darkDisabledText
                         )
                     ) {
                         if (uiState.isToolRunning) {
@@ -394,7 +442,7 @@ private fun SettingsOptionsContent(
                             Icon(Icons.Rounded.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.btn_free_ram_now))
+                        Text(stringResource(R.string.btn_free_ram_now), maxLines = 1)
                     }
 
                     OutlinedButton(
@@ -403,11 +451,24 @@ private fun SettingsOptionsContent(
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("btn_compile_game_aot"),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isShizukuReady) AmberBoost.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f)
+                        ),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = Color.White,
+                            disabledContentColor = darkDisabledText
+                        )
                     ) {
-                        Icon(Icons.Rounded.Bolt, contentDescription = null, tint = AmberBoost, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Rounded.Bolt,
+                            contentDescription = null,
+                            tint = if (isShizukuReady) AmberBoost else darkDisabledText,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.btn_compile_game_aot), color = Color.White)
+                        Text(stringResource(R.string.btn_compile_game_aot), maxLines = 1)
                     }
 
                     OutlinedButton(
@@ -415,11 +476,13 @@ private fun SettingsOptionsContent(
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("btn_add_miui_bloat"),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, NeonEmerald.copy(alpha = 0.55f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
                         Icon(Icons.Rounded.Block, contentDescription = null, tint = NeonEmerald, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.btn_add_miui_bloat), color = Color.White)
+                        Text(stringResource(R.string.btn_add_miui_bloat), maxLines = 1)
                     }
                 }
 
@@ -457,7 +520,6 @@ private fun SettingsOptionsContent(
             }
         }
 
-        // Standard Advanced Boost Options
         HyperGlassSurface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
@@ -516,12 +578,14 @@ private fun SettingsOptionsContent(
                 enabled = !uiState.isBoostRunning && !uiState.isRestoreRunning && isShizukuReady,
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 50.dp)
                     .testTag("restore_normal_button"),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = NeonEmerald,
-                    contentColor = OnNeonEmerald
+                    contentColor = OnNeonEmerald,
+                    disabledContainerColor = darkDisabledBg,
+                    disabledContentColor = darkDisabledText
                 )
             ) {
                 if (uiState.isRestoreRunning) {
@@ -531,11 +595,11 @@ private fun SettingsOptionsContent(
                         color = OnNeonEmerald
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.btn_restoring))
+                    Text(stringResource(R.string.btn_restoring), maxLines = 1)
                 } else {
                     Icon(Icons.Rounded.Restore, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.btn_restore_normal))
+                    Text(stringResource(R.string.btn_restore_normal), maxLines = 1)
                 }
             }
 
@@ -543,13 +607,15 @@ private fun SettingsOptionsContent(
                 onClick = onReplayIntro,
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 50.dp)
                     .testTag("replay_intro_button"),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
             ) {
                 Icon(Icons.Rounded.Animation, contentDescription = null, tint = ElectricCyan)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.btn_replay_intro), color = Color.White)
+                Text(stringResource(R.string.btn_replay_intro), maxLines = 1)
             }
         }
 

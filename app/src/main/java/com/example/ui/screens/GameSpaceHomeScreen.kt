@@ -32,8 +32,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryChargingFull
@@ -69,7 +71,6 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.InstalledAppInfo
 import com.example.model.PerformanceMode
-import com.example.model.ShizukuConnectionState
 import com.example.ui.GamingUiState
 import com.example.ui.components.AppDrawableIcon
 import com.example.ui.components.HyperAmbientMeshBackground
@@ -92,6 +93,7 @@ fun GameSpaceHomeScreen(
     onOpenShizukuApp: () -> Unit,
     onRequestShizukuPermission: () -> Unit,
     onRetryShizukuBind: () -> Unit,
+    onOpenShizukuHelper: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAppsPicker: () -> Unit,
     onSelectGame: (String) -> Unit,
@@ -133,7 +135,6 @@ fun GameSpaceHomeScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Live HyperOS / iOS Animated Mesh Background
         HyperAmbientMeshBackground(
             primaryGlow = primaryGlow,
             secondaryGlow = secondaryGlow
@@ -142,16 +143,17 @@ fun GameSpaceHomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Top HyperOS / iOS Dynamic Island Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -167,7 +169,9 @@ fun GameSpaceHomeScreen(
                         text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -177,13 +181,15 @@ fun GameSpaceHomeScreen(
                     isBoosting = uiState.isBoostRunning,
                     onOpenShizukuApp = onOpenShizukuApp,
                     onRequestPermission = onRequestShizukuPermission,
-                    onRetryBind = onRetryShizukuBind
+                    onRetryBind = onRetryShizukuBind,
+                    onOpenHelper = onOpenShizukuHelper
                 )
 
                 // Frosted Glass Action Buttons
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                 ) {
                     HyperGlassSurface(
                         shape = RoundedCornerShape(999.dp),
@@ -195,7 +201,7 @@ fun GameSpaceHomeScreen(
                             .testTag("open_library_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -208,7 +214,9 @@ fun GameSpaceHomeScreen(
                             Text(
                                 text = stringResource(R.string.btn_add_game),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color.White
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -217,7 +225,7 @@ fun GameSpaceHomeScreen(
                         shape = CircleShape,
                         fillColor = GlassFill,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(46.dp)
                             .clip(CircleShape)
                             .hyperBounceClick(onClick = onOpenSettings)
                             .testTag("open_settings_button")
@@ -237,12 +245,12 @@ fun GameSpaceHomeScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .weight(1.48f)
+                        .weight(1.42f)
                         .fillMaxHeight(),
                     contentAlignment = Alignment.CenterStart
                 ) {
@@ -258,8 +266,8 @@ fun GameSpaceHomeScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .testTag("game_carousel"),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            contentPadding = PaddingValues(vertical = 6.dp, horizontal = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(vertical = 4.dp, horizontal = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             items(gamesList, key = { it.packageName }) { game ->
@@ -282,48 +290,58 @@ fun GameSpaceHomeScreen(
                     }
                 }
 
-                // Right HyperOS Control Center Performance Dock
+                // Right HyperOS Control Center Performance Dock (scrollable tiles + pinned launch CTA)
                 HyperGlassSurface(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(26.dp),
                     fillColor = GlassFillStrong,
                     accentBorder = primaryGlow.copy(alpha = 0.7f)
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.perf_section_title),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                color = primaryGlow,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = primaryGlow.copy(alpha = 0.16f)
                             ) {
+                                val freeGb = uiState.deviceSnapshot.availableRamMb / 1024f
+                                val totalGb = uiState.deviceSnapshot.totalRamMb / 1024f
                                 Text(
-                                    text = stringResource(R.string.perf_section_title),
+                                    text = String.format(java.util.Locale.US, "RAM %.1f/%.1f Go", freeGb, totalGb),
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    color = primaryGlow
+                                    color = primaryGlow,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = primaryGlow.copy(alpha = 0.16f)
-                                ) {
-                                    val freeGb = uiState.deviceSnapshot.availableRamMb / 1024f
-                                    val totalGb = uiState.deviceSnapshot.totalRamMb / 1024f
-                                    Text(
-                                        text = String.format(java.util.Locale.US, "RAM %.1f/%.1f Go", freeGb, totalGb),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = primaryGlow,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
-                                }
                             }
+                        }
 
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             HyperPerformanceTile(
                                 title = stringResource(R.string.perf_eco_title),
                                 description = stringResource(R.string.perf_eco_desc),
@@ -355,7 +373,6 @@ fun GameSpaceHomeScreen(
                             )
                         }
 
-                        // Glowing Shimmer Launch Button (never blocked by Shizuku state)
                         val canLaunch = !uiState.isBoostRunning &&
                             !uiState.isRestoreRunning &&
                             selectedGame != null
@@ -389,7 +406,7 @@ private fun HyperGameCard(
     onClick: () -> Unit
 ) {
     val cardScale by animateFloatAsState(
-        targetValue = if (isSelected) 1f else 0.92f,
+        targetValue = if (isSelected) 1f else 0.94f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -397,24 +414,25 @@ private fun HyperGameCard(
         label = "card_scale"
     )
     val cardElevationOffset by animateDpAsState(
-        targetValue = if (isSelected) (-4).dp else 2.dp,
+        targetValue = if (isSelected) (-2).dp else 2.dp,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "card_offset"
     )
 
     HyperGlassSurface(
         modifier = Modifier
-            .width(248.dp)
-            .fillMaxHeight(0.95f)
+            .width(236.dp)
+            .fillMaxHeight()
+            .padding(vertical = 3.dp)
             .graphicsLayer {
                 scaleX = cardScale
                 scaleY = cardScale
                 translationY = cardElevationOffset.toPx()
             }
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(26.dp))
             .hyperBounceClick(onClick = onClick)
             .testTag("carousel_game_${game.packageName}"),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(26.dp),
         fillColor = GlassFill,
         accentBorder = if (isSelected) accentColor else null
     ) {
@@ -440,43 +458,43 @@ private fun HyperGameCard(
 
             if (isSelected) {
                 Surface(
-                    color = accentColor.copy(alpha = 0.25f),
+                    color = accentColor.copy(alpha = 0.28f),
                     shape = RoundedCornerShape(999.dp),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(14.dp)
+                        .padding(12.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.badge_active_game),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White,
+                        maxLines = 1,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
             }
 
-            // Frosted Bottom Info Pill
             HyperGlassSurface(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(12.dp),
-                shape = RoundedCornerShape(20.dp),
+                    .padding(10.dp),
+                shape = RoundedCornerShape(18.dp),
                 fillColor = Color(0xCC0D111C),
                 accentBorder = if (isSelected) accentColor.copy(alpha = 0.5f) else null
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
+                        .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     AppDrawableIcon(
                         drawable = game.icon,
                         contentDescription = game.label,
-                        size = 50.dp
+                        size = 46.dp
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -508,24 +526,24 @@ private fun HyperAddGameCard(
 ) {
     HyperGlassSurface(
         modifier = Modifier
-            .width(178.dp)
-            .fillMaxHeight(0.86f)
-            .clip(RoundedCornerShape(28.dp))
+            .width(172.dp)
+            .fillMaxHeight(0.88f)
+            .clip(RoundedCornerShape(26.dp))
             .hyperBounceClick(onClick = onClick)
             .testTag("carousel_add_game_card"),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(26.dp),
         fillColor = GlassFill
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(52.dp)
                     .clip(CircleShape)
                     .background(accentColor.copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center
@@ -534,19 +552,23 @@ private fun HyperAddGameCard(
                     imageVector = Icons.Rounded.SportsEsports,
                     contentDescription = stringResource(R.string.carousel_add_game_title),
                     tint = accentColor,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = stringResource(R.string.carousel_add_game_title),
                 style = MaterialTheme.typography.titleSmall,
-                color = Color.White
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = stringResource(R.string.carousel_add_game_desc),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -571,10 +593,10 @@ private fun HyperPerformanceTile(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .hyperBounceClick(pressedScale = 0.97f, onClick = onClick)
             .testTag(tag),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         color = containerColor,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
@@ -584,14 +606,14 @@ private fun HyperPerformanceTile(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
                     .background(if (selected) accent.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.07f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -599,14 +621,16 @@ private fun HyperPerformanceTile(
                     imageVector = icon,
                     contentDescription = title,
                     tint = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(17.dp)
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = description,
@@ -649,8 +673,8 @@ private fun HyperLaunchButton(
     } else {
         Brush.horizontalGradient(
             colors = listOf(
-                MaterialTheme.colorScheme.surfaceContainerHighest,
-                MaterialTheme.colorScheme.surfaceContainerHighest
+                Color.White.copy(alpha = 0.09f),
+                Color.White.copy(alpha = 0.09f)
             )
         )
     }
@@ -658,8 +682,8 @@ private fun HyperLaunchButton(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(16.dp))
             .background(backgroundBrush)
             .then(
                 if (enabled) {
@@ -683,13 +707,13 @@ private fun HyperLaunchButton(
         contentAlignment = Alignment.Center
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
             if (isLoading) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                     strokeWidth = 2.5.dp,
                     color = Color.White
                 )
@@ -697,15 +721,17 @@ private fun HyperLaunchButton(
                 Icon(
                     imageVector = Icons.Rounded.RocketLaunch,
                     contentDescription = null,
-                    tint = if (enabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                    tint = if (enabled) Color.White else Color.White.copy(alpha = 0.42f),
+                    modifier = Modifier.size(18.dp)
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (enabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (enabled) Color.White else Color.White.copy(alpha = 0.42f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

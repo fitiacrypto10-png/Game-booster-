@@ -214,12 +214,14 @@ fun TerminalScreen(
                 onClick = submitCommand,
                 enabled = commandInput.isNotBlank() && !uiState.isCommandRunning,
                 modifier = Modifier
-                    .heightIn(min = 54.dp)
+                    .heightIn(min = 52.dp)
                     .testTag("terminal_run_button"),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ElectricCyan,
-                    contentColor = OnElectricCyan
+                    contentColor = OnElectricCyan,
+                    disabledContainerColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f),
+                    disabledContentColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.38f)
                 )
             ) {
                 if (uiState.isCommandRunning) {
@@ -237,7 +239,8 @@ fun TerminalScreen(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.terminal_run_button),
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1
                     )
                 }
             }

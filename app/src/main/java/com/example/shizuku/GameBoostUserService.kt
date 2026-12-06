@@ -3,6 +3,7 @@ package com.example.shizuku
 import android.content.Context
 import androidx.annotation.Keep
 import com.example.IGameBoostService
+import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 
 @Keep
@@ -29,35 +30,46 @@ class GameBoostUserService : IGameBoostService.Stub {
             val stderrBuilder = StringBuilder()
 
             val stdoutThread = Thread {
-                process.inputStream.bufferedReader().useLines { lines ->
-                    lines.forEach { line ->
-                        stdoutBuilder.appendLine(line)
+                runCatching {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            stdoutBuilder.appendLine(line)
+                        }
                     }
                 }
             }
             val stderrThread = Thread {
-                process.errorStream.bufferedReader().useLines { lines ->
-                    lines.forEach { line ->
-                        stderrBuilder.appendLine(line)
+                runCatching {
+                    process.errorStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            stderrBuilder.appendLine(line)
+                        }
                     }
                 }
             }
 
             stdoutThread.start()
             stderrThread.start()
-            val exitCode = process.waitFor()
-            stdoutThread.join(3000)
-            stderrThread.join(3000)
+            val finished = process.waitFor(15, TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+            }
+            stdoutThread.join(2000)
+            stderrThread.join(2000)
 
             val out = stdoutBuilder.toString().trimEnd()
             val err = stderrBuilder.toString().trimEnd()
+            val exitCode = if (finished) process.exitValue() else -1
             buildString {
                 if (out.isNotEmpty()) append(out)
                 if (err.isNotEmpty()) {
                     if (isNotEmpty()) append("\n")
                     append("[stderr] ").append(err)
                 }
-                if (exitCode != 0) {
+                if (!finished) {
+                    if (isNotEmpty()) append("\n")
+                    append("[erreur] Timeout commande (>15s)")
+                } else if (exitCode != 0) {
                     if (isNotEmpty()) append("\n")
                     append("[exit=$exitCode]")
                 }
