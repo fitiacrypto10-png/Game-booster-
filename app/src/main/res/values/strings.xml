@@ -66,6 +66,7 @@
     <string name="btn_play_boost">JOUER &amp; BOOSTER</string>
     <string name="btn_play_eco">LANCER LE JEU</string>
     <string name="btn_boosting">OPTIMISATION…</string>
+    <string name="btn_boost_active_launch">BOOST ACTIF • LANCER</string>
     <string name="btn_restore_normal">RESTAURER MODE NORMAL</string>
     <string name="btn_restoring">RESTAURATION…</string>
 
@@ -122,4 +123,23 @@
     <string name="terminal_run_button">Exécuter</string>
     <string name="terminal_clear_button">Effacer</string>
     <string name="terminal_welcome">Espace Gaming Pro — Console ADB Shizuku prête.\nTapez une commande ci-dessous ou utilisez les raccourcis rapides.\n</string>
+
+    <!-- Mini Menu Game Booster (HUD latéral) -->
+    <string name="hud_title">GAME BOOSTER HUD</string>
+    <string name="hud_handle_label">HUD</string>
+    <string name="hud_swipe_hint">Glisser pour ouvrir le menu FPS</string>
+    <string name="hud_fps_label">FPS</string>
+    <string name="hud_ram_label">RAM Libre</string>
+    <string name="hud_temp_label">Batterie</string>
+    <string name="hud_silent_mode">Mode Silencieux</string>
+    <string name="hud_silent_mode_desc">Coupe immédiatement tout le son du téléphone</string>
+    <string name="hud_silent_active_badge">Son coupé • Zéro son actif</string>
+    <string name="hud_dnd_quick">Ne pas déranger</string>
+    <string name="hud_fps_overlay">Compteur FPS à l\'écran</string>
+    <string name="hud_fast_anim">Animations rapides 0.5x</string>
+    <string name="hud_miui_antithrottle">Anti-Bride MIUI</string>
+    <string name="hud_wifi_antiping">Wi-Fi Anti-Ping</string>
+    <string name="hud_brightness">Luminosité écran</string>
+    <string name="hud_clear_ram_btn">Vider RAM</string>
+    <string name="hud_boost_now_btn">Booster maintenant</string>
 </resources>

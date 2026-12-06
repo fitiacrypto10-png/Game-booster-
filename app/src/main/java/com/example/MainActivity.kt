@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -47,6 +48,7 @@ import com.example.shizuku.GameBoostUserService
 import com.example.shizuku.ShizukuDirectShell
 import com.example.ui.GamingUiState
 import com.example.ui.MainViewModel
+import com.example.ui.components.BoostShockwaveOverlay
 import com.example.ui.components.GameSpaceIntroAnimation
 import com.example.ui.components.ShizukuHelperDialog
 import com.example.ui.screens.GameSpaceHomeScreen
@@ -180,6 +182,13 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                LaunchedEffect(uiState.brightnessOverride) {
+                    val attrs = window.attributes
+                    attrs.screenBrightness = uiState.brightnessOverride
+                        ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    window.attributes = attrs
+                }
+
                 EspaceGamingProRoot(
                     uiState = uiState,
                     snackbarHostState = snackbarHostState,
@@ -202,6 +211,15 @@ class MainActivity : ComponentActivity() {
                     },
                     onSelectGame = viewModel::selectGame,
                     onSelectPerformanceMode = viewModel::selectPerformanceMode,
+                    onUpdateLiveFps = viewModel::updateLiveFps,
+                    onSetHudMenuOpen = viewModel::setHudMenuOpen,
+                    onToggleSilentMode = viewModel::toggleSilentMode,
+                    onToggleHudDnd = viewModel::toggleHudDnd,
+                    onToggleShowFps = viewModel::setShowFpsCounter,
+                    onToggleFastAnimations = viewModel::toggleFastAnimations,
+                    onBrightnessChange = viewModel::setBrightnessOverride,
+                    onBrightnessChangeFinished = viewModel::applySystemBrightnessViaShizuku,
+                    onHudBoostNow = viewModel::quickBoostFromHud,
                     onToggleDnd = viewModel::setEnableDnd,
                     onToggleDeepFreeze = viewModel::setDeepFreeze,
                     onToggleDownscale80 = viewModel::setDownscale80,
@@ -588,6 +606,15 @@ private fun EspaceGamingProRoot(
     isPermissionGranted: () -> Boolean,
     onSelectGame: (String) -> Unit,
     onSelectPerformanceMode: (PerformanceMode) -> Unit,
+    onUpdateLiveFps: (fps: Int, refreshHz: Int) -> Unit,
+    onSetHudMenuOpen: (Boolean) -> Unit,
+    onToggleSilentMode: (Boolean) -> Unit,
+    onToggleHudDnd: (Boolean) -> Unit,
+    onToggleShowFps: (Boolean) -> Unit,
+    onToggleFastAnimations: (Boolean) -> Unit,
+    onBrightnessChange: (Float) -> Unit,
+    onBrightnessChangeFinished: (Float) -> Unit,
+    onHudBoostNow: () -> Unit,
     onToggleDnd: (Boolean) -> Unit,
     onToggleDeepFreeze: (Boolean) -> Unit,
     onToggleDownscale80: (Boolean) -> Unit,
@@ -633,7 +660,19 @@ private fun EspaceGamingProRoot(
                 onOpenAppsPicker = { onOpenSettings(SettingsTab.ALL_APPS) },
                 onSelectGame = onSelectGame,
                 onSelectPerformanceMode = onSelectPerformanceMode,
-                onLaunchGame = onBoostAndLaunch
+                onLaunchGame = onBoostAndLaunch,
+                onUpdateLiveFps = onUpdateLiveFps,
+                onSetHudMenuOpen = onSetHudMenuOpen,
+                onToggleSilentMode = onToggleSilentMode,
+                onToggleHudDnd = onToggleHudDnd,
+                onToggleShowFps = onToggleShowFps,
+                onToggleFastAnimations = onToggleFastAnimations,
+                onToggleMiuiAntiThrottle = onToggleMiuiAntiThrottle,
+                onToggleWifiAntiPing = onToggleWifiAntiPing,
+                onBrightnessChange = onBrightnessChange,
+                onBrightnessChangeFinished = onBrightnessChangeFinished,
+                onHudClearRam = onFreeRamNow,
+                onHudBoostNow = onHudBoostNow
             )
 
             AnimatedVisibility(
@@ -691,6 +730,12 @@ private fun EspaceGamingProRoot(
                     onDismiss = onDismissShizukuHelper
                 )
             }
+
+            BoostShockwaveOverlay(
+                visible = uiState.boostOverlay.isVisible,
+                steps = uiState.boostOverlay.steps,
+                completedCount = uiState.boostOverlay.completedCount
+            )
 
             AnimatedVisibility(
                 visible = uiState.showEntryAnimation,

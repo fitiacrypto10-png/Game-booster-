@@ -7,15 +7,19 @@ import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
 import com.example.IGameBoostService
 import com.example.R
+import com.example.data.DeviceTelemetryHelper
 import com.example.data.GamingPreferencesRepository
 import com.example.data.GitHubUpdateRepository
 import com.example.model.AppFilter
 import com.example.model.BoostOptions
+import com.example.model.BoostOverlayState
 import com.example.model.DeviceHardwareSnapshot
 import com.example.model.GitHubUpdateState
 import com.example.model.HeavyAppEntry
 import com.example.model.InstalledAppInfo
+import com.example.model.LiveTelemetrySnapshot
 import com.example.model.PerformanceMode
+import com.example.model.SavedAudioVolumes
 import com.example.model.SettingsTab
 import com.example.model.ShizukuConnectionState
 import com.example.model.TerminalLogEntry
@@ -25,10 +29,12 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -36,6 +42,12 @@ data class GamingUiState(
     val showEntryAnimation: Boolean = true,
     val isSettingsOpen: Boolean = false,
     val activeSettingsTab: SettingsTab = SettingsTab.OPTIONS,
+    val isHudMenuOpen: Boolean = false,
+    val showFpsCounter: Boolean = true,
+    val isSilentMode: Boolean = false,
+    val brightnessOverride: Float? = null,
+    val fastAnimationsEnabled: Boolean = false,
+    val telemetry: LiveTelemetrySnapshot = LiveTelemetrySnapshot(),
     val performanceMode: PerformanceMode = PerformanceMode.BALANCED,
     val shizukuState: ShizukuConnectionState = ShizukuConnectionState.NotRunning,
     val showShizukuHelperDialog: Boolean = false,
@@ -50,6 +62,8 @@ data class GamingUiState(
     val searchQuery: String = "",
     val appFilter: AppFilter = AppFilter.ALL,
     val isBoostRunning: Boolean = false,
+    val isBoostActive: Boolean = false,
+    val boostOverlay: BoostOverlayState = BoostOverlayState(),
     val isRestoreRunning: Boolean = false,
     val isToolRunning: Boolean = false,
     val isCommandRunning: Boolean = false,
@@ -71,35 +85,201 @@ data class GamingUiState(
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = GamingPreferencesRepository(application)
+    private val telemetryHelper = DeviceTelemetryHelper(application)
     private val logIdGenerator = AtomicLong(1L)
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
     @Volatile
     private var gameBoostService: IGameBoostService? = null
 
+    private var savedAudioVolumes: SavedAudioVolumes? = null
+
     private val _uiState = MutableStateFlow(
-        GamingUiState(
-            performanceMode = repository.getPerformanceMode(),
-            deviceSnapshot = repository.readDeviceHardwareSnapshot(),
-            selectedGamePackage = repository.getSelectedGamePackage(),
-            pinnedGamePackages = repository.getPinnedGamePackages(),
-            heavyApps = repository.getHeavyApps(),
-            boostOptions = repository.getBoostOptions(),
-            githubRepoSlug = repository.getGithubRepoSlug(),
-            terminalLogs = listOf(
-                TerminalLogEntry(
-                    id = logIdGenerator.getAndIncrement(),
-                    timestamp = currentTimestamp(),
-                    command = null,
-                    output = application.getString(R.string.terminal_welcome)
+        run {
+            val initialSnapshot = repository.readDeviceHardwareSnapshot()
+            val (batPercent, batTemp) = telemetryHelper.readBatteryStats()
+            GamingUiState(
+                performanceMode = repository.getPerformanceMode(),
+                deviceSnapshot = initialSnapshot,
+                telemetry = LiveTelemetrySnapshot(
+                    batteryPercent = batPercent,
+                    batteryTempCelsius = batTemp,
+                    availableRamMb = initialSnapshot.availableRamMb,
+                    totalRamMb = initialSnapshot.totalRamMb
+                ),
+                isSilentMode = telemetryHelper.isCurrentlyMuted(),
+                selectedGamePackage = repository.getSelectedGamePackage(),
+                pinnedGamePackages = repository.getPinnedGamePackages(),
+                heavyApps = repository.getHeavyApps(),
+                boostOptions = repository.getBoostOptions(),
+                githubRepoSlug = repository.getGithubRepoSlug(),
+                terminalLogs = listOf(
+                    TerminalLogEntry(
+                        id = logIdGenerator.getAndIncrement(),
+                        timestamp = currentTimestamp(),
+                        command = null,
+                        output = application.getString(R.string.terminal_welcome)
+                    )
                 )
             )
-        )
+        }
     )
     val uiState: StateFlow<GamingUiState> = _uiState.asStateFlow()
 
     init {
         refreshInstalledApps()
+        startTelemetryPolling()
+    }
+
+    private fun startTelemetryPolling() {
+        viewModelScope.launch {
+            while (isActive) {
+                delay(1_500L)
+                val snapshot = repository.readDeviceHardwareSnapshot()
+                val (batPercent, batTemp) = telemetryHelper.readBatteryStats()
+                _uiState.update { current ->
+                    current.copy(
+                        deviceSnapshot = snapshot,
+                        telemetry = current.telemetry.copy(
+                            batteryPercent = batPercent,
+                            batteryTempCelsius = batTemp,
+                            availableRamMb = snapshot.availableRamMb,
+                            totalRamMb = snapshot.totalRamMb
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun setHudMenuOpen(open: Boolean) {
+        _uiState.update { it.copy(isHudMenuOpen = open) }
+    }
+
+    fun setShowFpsCounter(show: Boolean) {
+        _uiState.update { it.copy(showFpsCounter = show) }
+    }
+
+    fun updateLiveFps(fps: Int, refreshHz: Int) {
+        _uiState.update { current ->
+            if (current.telemetry.currentFps == fps && current.telemetry.displayRefreshHz == refreshHz) {
+                current
+            } else {
+                current.copy(
+                    telemetry = current.telemetry.copy(
+                        currentFps = fps,
+                        displayRefreshHz = refreshHz
+                    )
+                )
+            }
+        }
+    }
+
+    fun toggleSilentMode(enabled: Boolean) {
+        if (enabled) {
+            if (!_uiState.value.isSilentMode) {
+                savedAudioVolumes = telemetryHelper.muteDeviceImmediately()
+            } else {
+                telemetryHelper.muteDeviceImmediately()
+            }
+            _uiState.update {
+                it.copy(
+                    isSilentMode = true,
+                    snackbarMessage = "Mode Silencieux activé : son du téléphone coupé."
+                )
+            }
+            val service = gameBoostService
+            if (service != null && _uiState.value.shizukuState is ShizukuConnectionState.Ready) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    val cmds = listOf(
+                        "cmd media_session volume --stream 3 --set 0",
+                        "cmd media_session volume --stream 1 --set 0",
+                        "cmd media_session volume --stream 2 --set 0",
+                        "cmd media_session volume --stream 5 --set 0",
+                        "cmd notification set_dnd on"
+                    )
+                    cmds.forEach { cmd ->
+                        val out = executeRemoteShell(service, cmd)
+                        appendTerminalLog(command = cmd, output = out)
+                    }
+                }
+            }
+        } else {
+            val saved = savedAudioVolumes
+            telemetryHelper.restoreDeviceAudio(saved)
+            _uiState.update {
+                it.copy(
+                    isSilentMode = false,
+                    snackbarMessage = "Son du téléphone restauré."
+                )
+            }
+            val service = gameBoostService
+            if (service != null && _uiState.value.shizukuState is ShizukuConnectionState.Ready) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    val targetMusic = (saved?.musicVolume ?: 7).coerceAtLeast(1)
+                    val cmds = buildList {
+                        add("cmd media_session volume --stream 3 --set $targetMusic")
+                        if (saved != null) {
+                            add("cmd media_session volume --stream 1 --set ${saved.systemVolume}")
+                            add("cmd media_session volume --stream 2 --set ${saved.ringVolume}")
+                            add("cmd media_session volume --stream 5 --set ${saved.notificationVolume}")
+                        }
+                        if (!_uiState.value.boostOptions.enableDnd) {
+                            add("cmd notification set_dnd off")
+                        }
+                    }
+                    cmds.forEach { cmd ->
+                        val out = executeRemoteShell(service, cmd)
+                        appendTerminalLog(command = cmd, output = out)
+                    }
+                }
+            }
+        }
+    }
+
+    fun toggleHudDnd(enabled: Boolean) {
+        setEnableDnd(enabled)
+        val service = gameBoostService
+        if (service != null && _uiState.value.shizukuState is ShizukuConnectionState.Ready) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val cmd = if (enabled) "cmd notification set_dnd on" else "cmd notification set_dnd off"
+                val out = executeRemoteShell(service, cmd)
+                appendTerminalLog(command = cmd, output = out)
+            }
+        }
+    }
+
+    fun toggleFastAnimations(enabled: Boolean) {
+        _uiState.update { it.copy(fastAnimationsEnabled = enabled) }
+        val service = gameBoostService
+        if (service != null && _uiState.value.shizukuState is ShizukuConnectionState.Ready) {
+            val scale = if (enabled) "0.5" else "1.0"
+            viewModelScope.launch(Dispatchers.IO) {
+                listOf(
+                    "settings put global window_animation_scale $scale",
+                    "settings put global transition_animation_scale $scale",
+                    "settings put global animator_duration_scale $scale"
+                ).forEach { cmd ->
+                    val out = executeRemoteShell(service, cmd)
+                    appendTerminalLog(command = cmd, output = out)
+                }
+            }
+        }
+    }
+
+    fun setBrightnessOverride(ratio: Float?) {
+        _uiState.update { it.copy(brightnessOverride = ratio?.coerceIn(0.05f, 1.0f)) }
+    }
+
+    fun applySystemBrightnessViaShizuku(ratio: Float) {
+        val service = gameBoostService ?: return
+        if (_uiState.value.shizukuState !is ShizukuConnectionState.Ready) return
+        val level = (ratio.coerceIn(0.05f, 1.0f) * 255f).toInt().coerceIn(10, 255)
+        viewModelScope.launch(Dispatchers.IO) {
+            val cmd = "settings put system screen_brightness $level"
+            val out = executeRemoteShell(service, cmd)
+            appendTerminalLog(command = cmd, output = out)
+        }
     }
 
     fun finishEntryAnimation() {
@@ -107,12 +287,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun replayEntryAnimation() {
-        _uiState.update { it.copy(isSettingsOpen = false, showEntryAnimation = true) }
+        _uiState.update { it.copy(isSettingsOpen = false, isHudMenuOpen = false, showEntryAnimation = true) }
     }
 
     fun openSettings(tab: SettingsTab = SettingsTab.OPTIONS) {
         refreshDeviceSnapshot()
-        _uiState.update { it.copy(isSettingsOpen = true, activeSettingsTab = tab) }
+        _uiState.update { it.copy(isSettingsOpen = true, isHudMenuOpen = false, activeSettingsTab = tab) }
     }
 
     fun closeSettings() {
@@ -131,7 +311,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectPerformanceMode(mode: PerformanceMode) {
         repository.setPerformanceMode(mode)
-        _uiState.update { it.copy(performanceMode = mode) }
+        _uiState.update { it.copy(performanceMode = mode, isBoostActive = false) }
     }
 
     fun updateGithubRepoSlug(slug: String) {
@@ -393,6 +573,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     isToolRunning = false,
                     deviceSnapshot = afterSnapshot,
+                    telemetry = it.telemetry.copy(
+                        availableRamMb = afterSnapshot.availableRamMb,
+                        totalRamMb = afterSnapshot.totalRamMb
+                    ),
                     lastExecutionSummary = summaryBuilder.toString().trimEnd(),
                     snackbarMessage = "RAM libre : ${afterSnapshot.availableRamMb} Mo (+${gainedMb} Mo libérés)"
                 )
@@ -433,6 +617,90 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun quickBoostFromHud() {
+        val app = getApplication<Application>()
+        val state = _uiState.value
+        val service = gameBoostService
+        if (service == null || state.shizukuState !is ShizukuConnectionState.Ready) {
+            showMessage(app.getString(R.string.shizuku_required_error))
+            return
+        }
+        if (state.isBoostRunning || state.isRestoreRunning || state.isToolRunning) return
+        val targetGamePkg = state.selectedGamePackage ?: app.packageName
+
+        viewModelScope.launch {
+            val beforeAvailMb = repository.readDeviceHardwareSnapshot().availableRamMb
+            val heavyPkgs = state.heavyApps.filter { it.isEnabled }.map { it.packageName }
+            val steps = BoostCommandBuilder.buildBoostCommands(
+                gamePackage = targetGamePkg,
+                heavyPackages = heavyPkgs,
+                selfPackage = app.packageName,
+                performanceMode = state.performanceMode,
+                options = state.boostOptions,
+                sdkInt = Build.VERSION.SDK_INT
+            )
+            val displayLabels = selectOverlayStepLabels(steps.map { it.label })
+
+            _uiState.update {
+                it.copy(
+                    isBoostRunning = true,
+                    boostOverlay = BoostOverlayState(
+                        isVisible = true,
+                        steps = displayLabels,
+                        completedCount = 0
+                    )
+                )
+            }
+
+            val summaryBuilder = StringBuilder()
+            val newlyFrozen = mutableListOf<String>()
+            val totalCmds = steps.size.coerceAtLeast(1)
+
+            withContext(Dispatchers.IO) {
+                steps.forEachIndexed { idx, step ->
+                    val result = executeRemoteShell(service, step.command)
+                    summaryBuilder.append("• ").append(step.label).append(" : ").append(result).append('\n')
+                    appendTerminalLog(command = step.command, output = result)
+                    if (step.command.startsWith("pm disable-user --user 0 ")) {
+                        newlyFrozen += step.command.removePrefix("pm disable-user --user 0 ").trim()
+                    }
+                    val mappedDone = (((idx + 1).toFloat() / totalCmds) * displayLabels.size).toInt()
+                        .coerceIn(0, displayLabels.size)
+                    _uiState.update {
+                        it.copy(boostOverlay = it.boostOverlay.copy(completedCount = mappedDone))
+                    }
+                    delay(120L)
+                }
+            }
+
+            _uiState.update {
+                it.copy(boostOverlay = it.boostOverlay.copy(completedCount = displayLabels.size))
+            }
+            delay(460L)
+
+            if (newlyFrozen.isNotEmpty()) {
+                repository.addFrozenPackages(newlyFrozen)
+            }
+
+            val afterSnapshot = repository.readDeviceHardwareSnapshot()
+            val gainedMb = (afterSnapshot.availableRamMb - beforeAvailMb).coerceAtLeast(0L)
+            _uiState.update {
+                it.copy(
+                    isBoostRunning = false,
+                    isBoostActive = true,
+                    boostOverlay = BoostOverlayState(),
+                    deviceSnapshot = afterSnapshot,
+                    telemetry = it.telemetry.copy(
+                        availableRamMb = afterSnapshot.availableRamMb,
+                        totalRamMb = afterSnapshot.totalRamMb
+                    ),
+                    lastExecutionSummary = summaryBuilder.toString().trimEnd(),
+                    snackbarMessage = "Boost HUD terminé • RAM libre : ${afterSnapshot.availableRamMb} Mo (+${gainedMb} Mo)"
+                )
+            }
+        }
+    }
+
     fun activateBoostAndLaunchGame(launchApp: (String) -> Boolean) {
         val app = getApplication<Application>()
         val state = _uiState.value
@@ -456,7 +724,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isBoostRunning = true) }
             val heavyPkgs = state.heavyApps.filter { it.isEnabled }.map { it.packageName }
             val steps = BoostCommandBuilder.buildBoostCommands(
                 gamePackage = gamePkg,
@@ -466,30 +733,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 options = state.boostOptions,
                 sdkInt = Build.VERSION.SDK_INT
             )
+            val displayLabels = selectOverlayStepLabels(steps.map { it.label })
+
+            _uiState.update {
+                it.copy(
+                    isBoostRunning = true,
+                    boostOverlay = BoostOverlayState(
+                        isVisible = true,
+                        steps = displayLabels,
+                        completedCount = 0
+                    )
+                )
+            }
 
             val summaryBuilder = StringBuilder()
             val newlyFrozen = mutableListOf<String>()
+            val totalCmds = steps.size.coerceAtLeast(1)
 
             withContext(Dispatchers.IO) {
-                for (step in steps) {
+                steps.forEachIndexed { idx, step ->
                     val result = executeRemoteShell(service, step.command)
                     summaryBuilder.append("• ").append(step.label).append(" : ").append(result).append('\n')
                     appendTerminalLog(command = step.command, output = result)
                     if (step.command.startsWith("pm disable-user --user 0 ")) {
                         newlyFrozen += step.command.removePrefix("pm disable-user --user 0 ").trim()
                     }
+                    val mappedDone = (((idx + 1).toFloat() / totalCmds) * displayLabels.size).toInt()
+                        .coerceIn(0, displayLabels.size)
+                    _uiState.update {
+                        it.copy(boostOverlay = it.boostOverlay.copy(completedCount = mappedDone))
+                    }
+                    delay(120L)
                 }
             }
+
+            _uiState.update {
+                it.copy(boostOverlay = it.boostOverlay.copy(completedCount = displayLabels.size))
+            }
+            delay(460L)
 
             if (newlyFrozen.isNotEmpty()) {
                 repository.addFrozenPackages(newlyFrozen)
             }
 
+            val afterSnapshot = repository.readDeviceHardwareSnapshot()
             val summary = summaryBuilder.toString().trimEnd()
             _uiState.update {
                 it.copy(
                     isBoostRunning = false,
-                    deviceSnapshot = repository.readDeviceHardwareSnapshot(),
+                    isBoostActive = true,
+                    boostOverlay = BoostOverlayState(),
+                    deviceSnapshot = afterSnapshot,
+                    telemetry = it.telemetry.copy(
+                        availableRamMb = afterSnapshot.availableRamMb,
+                        totalRamMb = afterSnapshot.totalRamMb
+                    ),
                     lastExecutionSummary = summary
                 )
             }
@@ -500,6 +798,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 showMessage(app.getString(R.string.launch_failed_error, gameName))
             }
         }
+    }
+
+    private fun selectOverlayStepLabels(rawLabels: List<String>): List<String> {
+        if (rawLabels.size <= 5) return rawLabels
+        val step = (rawLabels.size - 1).toFloat() / 4f
+        return (0..4).map { i -> rawLabels[(i * step).toInt().coerceIn(0, rawLabels.lastIndex)] }
     }
 
     fun restoreNormalMode() {
@@ -538,6 +842,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update {
                 it.copy(
                     isRestoreRunning = false,
+                    isBoostActive = false,
                     deviceSnapshot = repository.readDeviceHardwareSnapshot(),
                     lastExecutionSummary = summaryBuilder.toString().trimEnd(),
                     snackbarMessage = "Mode normal restauré avec succès."

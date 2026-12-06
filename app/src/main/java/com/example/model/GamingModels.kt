@@ -93,3 +93,27 @@ enum class AppFilter {
     GAMES,
     HEAVY
 }
+
+data class LiveTelemetrySnapshot(
+    val currentFps: Int = 60,
+    val displayRefreshHz: Int = 60,
+    val batteryPercent: Int = 100,
+    val batteryTempCelsius: Float = 0f,
+    val availableRamMb: Long = 0L,
+    val totalRamMb: Long = 0L
+)
+
+data class SavedAudioVolumes(
+    val musicVolume: Int,
+    val systemVolume: Int,
+    val ringVolume: Int,
+    val notificationVolume: Int,
+    val ringerMode: Int
+)
+
+data class BoostOverlayState(
+    val isVisible: Boolean = false,
+    val steps: List<String> = emptyList(),
+    val completedCount: Int = 0
+)
+
