@@ -1,0 +1,413 @@
+package com.example
+
+import android.content.ComponentName
+import android.content.Intent
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.os.IBinder
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.model.AppFilter
+import com.example.model.PerformanceMode
+import com.example.model.SettingsTab
+import com.example.model.ShizukuConnectionState
+import com.example.shizuku.GameBoostUserService
+import com.example.ui.GamingUiState
+import com.example.ui.MainViewModel
+import com.example.ui.components.GameSpaceIntroAnimation
+import com.example.ui.screens.GameSpaceHomeScreen
+import com.example.ui.screens.SettingsOverlayScreen
+import com.example.ui.theme.EspaceGamingProTheme
+import com.example.ui.theme.ObsidianBg
+import rikka.shizuku.Shizuku
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: MainViewModel by viewModels()
+    private var isUserServiceBound = false
+
+    private val userServiceArgs by lazy {
+        Shizuku.UserServiceArgs(
+            ComponentName(packageName, GameBoostUserService::class.java.name)
+        )
+            .daemon(false)
+            .processNameSuffix("gameboost_service")
+            .debuggable(BuildConfig.DEBUG)
+            .version(BuildConfig.VERSION_CODE)
+    }
+
+    private val userServiceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            val aidlService = IGameBoostService.Stub.asInterface(service)
+            if (aidlService != null) {
+                isUserServiceBound = true
+                val uid = runCatching { Shizuku.getUid() }.getOrDefault(2000)
+                val apiVersion = runCatching { Shizuku.getVersion() }.getOrDefault(13)
+                viewModel.onUserServiceConnected(aidlService, uid, apiVersion)
+            } else {
+                isUserServiceBound = false
+                refreshShizukuConnectionState()
+            }
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            isUserServiceBound = false
+            val next = computeBaseShizukuState()
+            viewModel.onUserServiceDisconnected(next)
+        }
+    }
+
+    private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
+        refreshShizukuConnectionState()
+    }
+
+    private val binderDeadListener = Shizuku.OnBinderDeadListener {
+        isUserServiceBound = false
+        viewModel.onUserServiceDisconnected(ShizukuConnectionState.NotRunning)
+    }
+
+    private val requestPermissionResultListener =
+        Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+            if (requestCode == SHIZUKU_PERMISSION_REQUEST_CODE) {
+                if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                    bindGameBoostUserService()
+                } else {
+                    viewModel.updateShizukuState(ShizukuConnectionState.Unauthorized)
+                }
+            }
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
+        Shizuku.addBinderDeadListener(binderDeadListener)
+        Shizuku.addRequestPermissionResultListener(requestPermissionResultListener)
+
+        refreshShizukuConnectionState()
+
+        setContent {
+            EspaceGamingProTheme {
+                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                val snackbarHostState = remember { SnackbarHostState() }
+
+                LaunchedEffect(uiState.snackbarMessage) {
+                    val msg = uiState.snackbarMessage
+                    if (!msg.isNullOrBlank()) {
+                        snackbarHostState.showSnackbar(msg)
+                        viewModel.consumeSnackbar()
+                    }
+                }
+
+                EspaceGamingProRoot(
+                    uiState = uiState,
+                    snackbarHostState = snackbarHostState,
+                    onIntroFinished = viewModel::finishEntryAnimation,
+                    onReplayIntro = viewModel::replayEntryAnimation,
+                    onOpenSettings = { tab -> viewModel.openSettings(tab) },
+                    onCloseSettings = viewModel::closeSettings,
+                    onSelectSettingsTab = viewModel::selectSettingsTab,
+                    onOpenShizukuApp = ::openShizukuApp,
+                    onRequestShizukuPermission = ::requestShizukuPermission,
+                    onSelectGame = viewModel::selectGame,
+                    onSelectPerformanceMode = viewModel::selectPerformanceMode,
+                    onToggleDnd = viewModel::setEnableDnd,
+                    onToggleDeepFreeze = viewModel::setDeepFreeze,
+                    onToggleDownscale80 = viewModel::setDownscale80,
+                    onToggleMiuiAntiThrottle = viewModel::setMiuiAntiThrottle,
+                    onToggleWifiAntiPing = viewModel::setWifiAntiPing,
+                    onToggleTrimCaches = viewModel::setTrimCachesBeforePlay,
+                    onFreeRamNow = viewModel::freeRamAndCachesNow,
+                    onCompileGameAot = viewModel::compileSelectedGameSpeed,
+                    onAddMiuiBloatware = viewModel::addMiuiBloatwareToHeavyApps,
+                    onBoostAndLaunch = { viewModel.activateBoostAndLaunchGame(::launchAppByPackage) },
+                    onRestoreNormal = viewModel::restoreNormalMode,
+                    onSearchQueryChange = viewModel::updateSearchQuery,
+                    onFilterChange = viewModel::updateAppFilter,
+                    onToggleHeavyApp = viewModel::toggleHeavyApp,
+                    onAddCustomHeavyApp = viewModel::addOrToggleHeavyPackage,
+                    onRemoveCustomHeavyApp = viewModel::removeCustomHeavyApp,
+                    onRunTerminalCommand = viewModel::runTerminalCommand,
+                    onClearTerminalLogs = viewModel::clearTerminalLogs,
+                    onGithubRepoChange = viewModel::updateGithubRepoSlug,
+                    onCheckGithubUpdates = viewModel::checkGitHubUpdates,
+                    onOpenUrl = ::openExternalUrl
+                )
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshShizukuConnectionState()
+    }
+
+    override fun onDestroy() {
+        Shizuku.removeBinderReceivedListener(binderReceivedListener)
+        Shizuku.removeBinderDeadListener(binderDeadListener)
+        Shizuku.removeRequestPermissionResultListener(requestPermissionResultListener)
+        unbindGameBoostUserService()
+        super.onDestroy()
+    }
+
+    private fun computeBaseShizukuState(): ShizukuConnectionState {
+        val binderAlive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+        if (!binderAlive) return ShizukuConnectionState.NotRunning
+        val granted = runCatching {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+        return if (granted) {
+            ShizukuConnectionState.Binding
+        } else {
+            ShizukuConnectionState.Unauthorized
+        }
+    }
+
+    private fun refreshShizukuConnectionState() {
+        val baseState = computeBaseShizukuState()
+        when (baseState) {
+            ShizukuConnectionState.NotRunning -> {
+                isUserServiceBound = false
+                viewModel.onUserServiceDisconnected(ShizukuConnectionState.NotRunning)
+            }
+
+            ShizukuConnectionState.Unauthorized -> {
+                isUserServiceBound = false
+                viewModel.onUserServiceDisconnected(ShizukuConnectionState.Unauthorized)
+            }
+
+            ShizukuConnectionState.Binding -> {
+                if (!isUserServiceBound) {
+                    viewModel.updateShizukuState(ShizukuConnectionState.Binding)
+                    bindGameBoostUserService()
+                }
+            }
+
+            is ShizukuConnectionState.Ready -> Unit
+        }
+    }
+
+    private fun requestShizukuPermission() {
+        val binderAlive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+        if (!binderAlive) {
+            viewModel.updateShizukuState(ShizukuConnectionState.NotRunning)
+            openShizukuApp()
+            return
+        }
+        val alreadyGranted = runCatching {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+
+        if (alreadyGranted) {
+            bindGameBoostUserService()
+        } else {
+            runCatching {
+                Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST_CODE)
+            }.onFailure {
+                viewModel.showMessage(getString(R.string.shizuku_status_not_running_desc))
+            }
+        }
+    }
+
+    private fun bindGameBoostUserService() {
+        if (isUserServiceBound) return
+        runCatching {
+            Shizuku.bindUserService(userServiceArgs, userServiceConnection)
+        }.onFailure { err ->
+            isUserServiceBound = false
+            viewModel.showMessage("Erreur liaison Shizuku : ${err.message ?: "inconnue"}")
+            viewModel.updateShizukuState(computeBaseShizukuState())
+        }
+    }
+
+    private fun unbindGameBoostUserService() {
+        if (!isUserServiceBound) return
+        runCatching {
+            Shizuku.unbindUserService(userServiceArgs, userServiceConnection, true)
+        }
+        isUserServiceBound = false
+    }
+
+    private fun openShizukuApp() {
+        val launchIntent = packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE_NAME)
+        if (launchIntent != null) {
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(launchIntent)
+        } else {
+            viewModel.showMessage(getString(R.string.shizuku_not_installed_msg))
+            runCatching {
+                val playIntent = Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://play.google.com/store/apps/details?id=$SHIZUKU_PACKAGE_NAME")
+                )
+                startActivity(playIntent)
+            }
+        }
+    }
+
+    private fun launchAppByPackage(pkg: String): Boolean {
+        val launchIntent = packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching {
+            startActivity(launchIntent)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun openExternalUrl(url: String) {
+        if (!url.startsWith("https://")) return
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        }.onFailure {
+            viewModel.showMessage("Impossible d'ouvrir le lien GitHub.")
+        }
+    }
+
+    companion object {
+        private const val SHIZUKU_PERMISSION_REQUEST_CODE = 1001
+        private const val SHIZUKU_PACKAGE_NAME = "moe.shizuku.privileged.api"
+    }
+}
+
+@Composable
+private fun EspaceGamingProRoot(
+    uiState: GamingUiState,
+    snackbarHostState: SnackbarHostState,
+    onIntroFinished: () -> Unit,
+    onReplayIntro: () -> Unit,
+    onOpenSettings: (SettingsTab) -> Unit,
+    onCloseSettings: () -> Unit,
+    onSelectSettingsTab: (SettingsTab) -> Unit,
+    onOpenShizukuApp: () -> Unit,
+    onRequestShizukuPermission: () -> Unit,
+    onSelectGame: (String) -> Unit,
+    onSelectPerformanceMode: (PerformanceMode) -> Unit,
+    onToggleDnd: (Boolean) -> Unit,
+    onToggleDeepFreeze: (Boolean) -> Unit,
+    onToggleDownscale80: (Boolean) -> Unit,
+    onToggleMiuiAntiThrottle: (Boolean) -> Unit,
+    onToggleWifiAntiPing: (Boolean) -> Unit,
+    onToggleTrimCaches: (Boolean) -> Unit,
+    onFreeRamNow: () -> Unit,
+    onCompileGameAot: () -> Unit,
+    onAddMiuiBloatware: () -> Unit,
+    onBoostAndLaunch: () -> Unit,
+    onRestoreNormal: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onFilterChange: (AppFilter) -> Unit,
+    onToggleHeavyApp: (String) -> Unit,
+    onAddCustomHeavyApp: (String, String?) -> Unit,
+    onRemoveCustomHeavyApp: (String) -> Unit,
+    onRunTerminalCommand: (String) -> Unit,
+    onClearTerminalLogs: () -> Unit,
+    onGithubRepoChange: (String) -> Unit,
+    onCheckGithubUpdates: () -> Unit,
+    onOpenUrl: (String) -> Unit
+) {
+    Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ObsidianBg),
+        containerColor = ObsidianBg,
+        contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            GameSpaceHomeScreen(
+                uiState = uiState,
+                onOpenShizukuApp = onOpenShizukuApp,
+                onRequestShizukuPermission = onRequestShizukuPermission,
+                onOpenSettings = { onOpenSettings(SettingsTab.OPTIONS) },
+                onOpenAppsPicker = { onOpenSettings(SettingsTab.ALL_APPS) },
+                onSelectGame = onSelectGame,
+                onSelectPerformanceMode = onSelectPerformanceMode,
+                onLaunchGame = onBoostAndLaunch
+            )
+
+            AnimatedVisibility(
+                visible = uiState.isSettingsOpen,
+                enter = fadeIn(tween(260)) +
+                    scaleIn(initialScale = 0.96f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+                    slideInVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { it / 10 },
+                exit = fadeOut(tween(200)) +
+                    scaleOut(targetScale = 0.96f) +
+                    slideOutVertically { it / 10 }
+            ) {
+                SettingsOverlayScreen(
+                    uiState = uiState,
+                    onClose = onCloseSettings,
+                    onSelectSettingsTab = onSelectSettingsTab,
+                    onOpenShizukuApp = onOpenShizukuApp,
+                    onRequestShizukuPermission = onRequestShizukuPermission,
+                    onToggleDnd = onToggleDnd,
+                    onToggleDeepFreeze = onToggleDeepFreeze,
+                    onToggleDownscale80 = onToggleDownscale80,
+                    onToggleMiuiAntiThrottle = onToggleMiuiAntiThrottle,
+                    onToggleWifiAntiPing = onToggleWifiAntiPing,
+                    onToggleTrimCaches = onToggleTrimCaches,
+                    onFreeRamNow = onFreeRamNow,
+                    onCompileGameAot = onCompileGameAot,
+                    onAddMiuiBloatware = onAddMiuiBloatware,
+                    onRestoreNormal = onRestoreNormal,
+                    onReplayIntro = onReplayIntro,
+                    onSearchQueryChange = onSearchQueryChange,
+                    onFilterChange = onFilterChange,
+                    onSelectGame = onSelectGame,
+                    onToggleHeavyApp = onToggleHeavyApp,
+                    onAddCustomHeavyApp = onAddCustomHeavyApp,
+                    onRemoveCustomHeavyApp = onRemoveCustomHeavyApp,
+                    onRunTerminalCommand = onRunTerminalCommand,
+                    onClearTerminalLogs = onClearTerminalLogs,
+                    onGithubRepoChange = onGithubRepoChange,
+                    onCheckGithubUpdates = onCheckGithubUpdates,
+                    onOpenUrl = onOpenUrl
+                )
+            }
+
+            AnimatedVisibility(
+                visible = uiState.showEntryAnimation,
+                enter = fadeIn(tween(200)),
+                exit = fadeOut(tween(420)) + scaleOut(targetScale = 1.04f, animationSpec = tween(420))
+            ) {
+                GameSpaceIntroAnimation(onFinished = onIntroFinished)
+            }
+        }
+    }
+}

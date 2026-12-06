@@ -1,0 +1,122 @@
+<resources>
+    <string name="app_name">Espace Gaming Pro</string>
+
+    <!-- Animation d'entrée -->
+    <string name="intro_subtitle">GAME SPACE • MOTEUR SHIZUKU</string>
+    <string name="intro_initializing">INITIALISATION DE LA CONSOLE…</string>
+    <string name="intro_tap_skip">Touchez pour passer</string>
+
+    <!-- Navigation & Paramètres -->
+    <string name="settings_title">Paramètres</string>
+    <string name="settings_back">Retour</string>
+    <string name="settings_tab_options">Boost &amp; Système</string>
+    <string name="settings_tab_heavy">Applis Lourdes</string>
+    <string name="settings_tab_apps">Bibliothèque</string>
+    <string name="settings_tab_terminal">Terminal ADB</string>
+    <string name="settings_tab_updates">Mises à jour</string>
+    <string name="btn_replay_intro">Rejouer l\'animation d\'entrée</string>
+    <string name="btn_add_game">Jeux / Applis</string>
+
+    <!-- Mise à jour GitHub -->
+    <string name="github_update_title">Mise à jour par GitHub</string>
+    <string name="github_update_subtitle">Vérifiez les dernières versions APK publiées sur votre dépôt GitHub Releases.</string>
+    <string name="github_current_version">Version installée : v%1$s (build %2$d)</string>
+    <string name="github_repo_label">Dépôt GitHub (utilisateur/dépôt)</string>
+    <string name="github_repo_placeholder">ex: mon-compte/espace-gaming-pro</string>
+    <string name="github_check_button">Vérifier sur GitHub</string>
+    <string name="github_checking">Recherche sur GitHub…</string>
+    <string name="github_up_to_date">Application à jour (v%1$s)</string>
+    <string name="github_update_available">Nouvelle version disponible : %1$s</string>
+    <string name="github_download_apk">Télécharger l\'APK (%1$s)</string>
+    <string name="github_open_release">Ouvrir la release GitHub</string>
+    <string name="github_invalid_repo">Format invalide. Utilisez utilisateur/dépôt (ex: owner/repo).</string>
+
+    <!-- Modes de performance -->
+    <string name="perf_section_title">PROFIL DE PERFORMANCE</string>
+    <string name="perf_eco_title">Éco</string>
+    <string name="perf_eco_desc">Batterie préservée • Standard</string>
+    <string name="perf_balanced_title">Équilibré</string>
+    <string name="perf_balanced_desc">Animations 0.5x • Stop applis lourdes</string>
+    <string name="perf_turbo_title">Turbo</string>
+    <string name="perf_turbo_desc">Puissance max • DND • FPS 80%</string>
+
+    <!-- Statut Shizuku -->
+    <string name="shizuku_status_not_running">Shizuku inactif</string>
+    <string name="shizuku_status_not_running_desc">Démarrez le service Shizuku (ADB sans fil ou PC) pour activer le moteur.</string>
+    <string name="shizuku_action_open_app">Ouvrir Shizuku</string>
+    <string name="shizuku_status_unauthorized">Autorisation requise</string>
+    <string name="shizuku_status_unauthorized_desc">Autorisez l\'accès Shizuku en un clic pour exécuter les optimisations ADB.</string>
+    <string name="shizuku_action_authorize">1. Autoriser Shizuku</string>
+    <string name="shizuku_status_binding">Connexion ADB…</string>
+    <string name="shizuku_status_ready">ADB Prêt</string>
+    <string name="shizuku_status_ready_desc">Moteur ADB actif • Privilèges shell (uid=%1$d)</string>
+    <string name="shizuku_not_installed_msg">Application Shizuku introuvable. Installez Shizuku depuis Google Play ou GitHub.</string>
+
+    <!-- Écran Principal Game Space -->
+    <string name="hero_badge">MOTEUR GAMING ADB</string>
+    <string name="selected_game_label">Jeu sélectionné</string>
+    <string name="no_game_selected">Aucun jeu sélectionné</string>
+    <string name="no_game_selected_hint">Touchez pour choisir un jeu installé</string>
+    <string name="change_game_button">Bibliothèque</string>
+    <string name="carousel_add_game_title">Ajouter un jeu</string>
+    <string name="carousel_add_game_desc">Choisir parmi vos applis</string>
+    <string name="btn_play_boost">JOUER &amp; BOOSTER</string>
+    <string name="btn_play_eco">LANCER LE JEU</string>
+    <string name="btn_boosting">OPTIMISATION…</string>
+    <string name="btn_restore_normal">RESTAURER MODE NORMAL</string>
+    <string name="btn_restoring">RESTAURATION…</string>
+
+    <!-- Paramètres Boost -->
+    <string name="boost_options_title">Réglages avancés du Boost</string>
+    <string name="option_dnd_title">Activer Ne pas déranger (DND)</string>
+    <string name="option_dnd_desc">Coupe notifications et appels pendant la session (cmd notification set_dnd on)</string>
+    <string name="option_deep_freeze_title">Gel profond (Mode Extrême)</string>
+    <string name="option_deep_freeze_desc">Désactive temporairement les applis lourdes (pm disable-user --user 0)</string>
+    <string name="option_downscale_title">Boost FPS Résolution 80 % (Android 13+)</string>
+    <string name="option_downscale_desc">Applique game_overlay downscaleFactor=0.8 pour gagner des FPS</string>
+    <string name="redmi_kit_title">Outils Anti-Lag Redmi Note 8 Pro / MIUI</string>
+    <string name="redmi_kit_device_ram">%1$s (%2$s) • Android %3$s • RAM libre : %4$d / %5$d Mo</string>
+    <string name="option_miui_antithrottle_title">Anti-Bride Thermique MIUI (Joyose &amp; PowerKeeper)</string>
+    <string name="option_miui_antithrottle_desc">Active speed_mode=1 et coupe la limitation FPS de com.xiaomi.joyose</string>
+    <string name="option_wifi_antiping_title">Stabilité Wi-Fi Anti-Ping</string>
+    <string name="option_wifi_antiping_desc">Coupe les scans Wi-Fi en arrière-plan pour éviter les pics de latence</string>
+    <string name="option_trim_caches_title">Purge Caches &amp; RAM avant lancement</string>
+    <string name="option_trim_caches_desc">Exécute pm trim-caches 4G et am kill-all avant de démarrer le jeu</string>
+    <string name="btn_free_ram_now">Libérer RAM &amp; Caches</string>
+    <string name="btn_compile_game_aot">Compiler le jeu (Anti-Lag AOT)</string>
+    <string name="btn_add_miui_bloat">Cibler Bloatware MIUI</string>
+    <string name="system_tweaks_title">Optimisations automatiques incluses</string>
+    <string name="tweak_power">Économie d\'énergie désactivée (mode 0)</string>
+    <string name="tweak_animations">Animations système réduites à 0.5x</string>
+    <string name="tweak_kill">Arrêt forcé des applis lourdes + am kill-all</string>
+    <string name="tweak_game_mode">Mode Jeu Performance (Android 12+)</string>
+    <string name="heavy_apps_count">%1$d applis lourdes ciblées</string>
+    <string name="last_execution_title">Journal du dernier cycle</string>
+    <string name="select_game_first_error">Sélectionnez d\'abord un jeu à lancer.</string>
+    <string name="shizuku_required_error">Connectez et autorisez Shizuku avant d\'exécuter le moteur ADB.</string>
+    <string name="launch_failed_error">Impossible de lancer %1$s (activité principale introuvable).</string>
+
+    <!-- Applis & Jeux -->
+    <string name="apps_search_placeholder">Rechercher une appli ou un paquet…</string>
+    <string name="filter_all">Toutes</string>
+    <string name="filter_games">Jeux</string>
+    <string name="filter_heavy">Applis lourdes</string>
+    <string name="section_heavy_apps_title">Applis lourdes à couper / geler</string>
+    <string name="section_heavy_apps_subtitle">Cochez les applis à stopper ou ajoutez n\'importe quel paquet personnalisé.</string>
+    <string name="add_custom_package_hint">Ajouter un paquet (ex: com.whatsapp)</string>
+    <string name="add_package_button">Ajouter</string>
+    <string name="section_installed_apps_title">Applications installées (%1$d)</string>
+    <string name="badge_active_game">Jeu actif</string>
+    <string name="badge_game_detected">Jeu</string>
+    <string name="action_select_as_game">Ajouter &amp; Sélectionner</string>
+    <string name="action_toggle_heavy">Appli lourde</string>
+    <string name="empty_apps_message">Aucune application ne correspond à votre recherche.</string>
+
+    <!-- Terminal ADB -->
+    <string name="terminal_title">Terminal ADB intégré</string>
+    <string name="terminal_subtitle">Exécution shell directe via Shizuku (sans Termux)</string>
+    <string name="terminal_input_hint">Commande shell (ex: id, pm list packages -3)…</string>
+    <string name="terminal_run_button">Exécuter</string>
+    <string name="terminal_clear_button">Effacer</string>
+    <string name="terminal_welcome">Espace Gaming Pro — Console ADB Shizuku prête.\nTapez une commande ci-dessous ou utilisez les raccourcis rapides.\n</string>
+</resources>

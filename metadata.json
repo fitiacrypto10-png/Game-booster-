@@ -1,0 +1,6 @@
+{
+  "name": "Espace Gaming Pro",
+  "description": "Espace Gaming et Game Booster sans root propulsé par le moteur Shell ADB Shizuku avec terminal intégré.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
