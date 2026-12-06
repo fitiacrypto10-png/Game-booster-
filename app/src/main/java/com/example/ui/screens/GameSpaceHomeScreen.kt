@@ -53,6 +53,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
@@ -131,6 +132,7 @@ fun GameSpaceHomeScreen(
     onUpdateLiveFps: (fps: Int, refreshHz: Int) -> Unit,
     onSetHudMenuOpen: (Boolean) -> Unit,
     onToggleSilentMode: (Boolean) -> Unit,
+    onToggleInGameOverlay: (Boolean) -> Unit,
     onToggleHudDnd: (Boolean) -> Unit,
     onToggleShowFps: (Boolean) -> Unit,
     onToggleFastAnimations: (Boolean) -> Unit,
@@ -343,6 +345,25 @@ fun GameSpaceHomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                 ) {
+                    val overlayReady = uiState.hasOverlayPermission && uiState.isInGameOverlayEnabled
+                    HyperGlassSurface(
+                        shape = CircleShape,
+                        fillColor = if (!uiState.hasOverlayPermission) AmberBoost.copy(alpha = 0.22f) else GlassFill,
+                        accentBorder = if (!uiState.hasOverlayPermission) AmberBoost else if (overlayReady) ElectricCyan else null,
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .hyperBounceClick(onClick = { onToggleInGameOverlay(!overlayReady) })
+                            .testTag("ingame_overlay_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Layers,
+                            contentDescription = stringResource(R.string.hud_ingame_overlay_toggle),
+                            tint = if (!uiState.hasOverlayPermission) AmberBoost else if (overlayReady) ElectricCyan else Color.White,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+
                     HyperGlassSurface(
                         shape = RoundedCornerShape(999.dp),
                         fillColor = GlassFill,
@@ -697,6 +718,7 @@ fun GameSpaceHomeScreen(
                     onClose = { onSetHudMenuOpen(false) },
                     onSelectPerformanceMode = onSelectPerformanceMode,
                     onToggleSilentMode = onToggleSilentMode,
+                    onToggleInGameOverlay = onToggleInGameOverlay,
                     onToggleDnd = onToggleHudDnd,
                     onToggleShowFps = onToggleShowFps,
                     onToggleFastAnimations = onToggleFastAnimations,

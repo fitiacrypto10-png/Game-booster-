@@ -142,4 +142,10 @@
     <string name="hud_brightness">Luminosité écran</string>
     <string name="hud_clear_ram_btn">Vider RAM</string>
     <string name="hud_boost_now_btn">Booster maintenant</string>
+    <string name="hud_ingame_overlay_toggle">Menu flottant en jeu</string>
+    <string name="hud_ingame_overlay_desc">Barre latérale à glisser par-dessus vos jeux</string>
+    <string name="overlay_notif_channel">Menu Game Booster en jeu</string>
+    <string name="overlay_notif_title">Espace Gaming Pro • HUD Actif</string>
+    <string name="overlay_notif_text">Glissez depuis le bord gauche du jeu pour ouvrir le menu FPS et réglages.</string>
+    <string name="overlay_permission_needed">Autorisez « Superposer aux autres applis » pour afficher le menu en plein jeu.</string>
 </resources>

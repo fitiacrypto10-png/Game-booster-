@@ -1,7 +1,11 @@
 package com.example
 
+import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -13,7 +17,9 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -44,6 +50,7 @@ import com.example.model.AppFilter
 import com.example.model.PerformanceMode
 import com.example.model.SettingsTab
 import com.example.model.ShizukuConnectionState
+import com.example.overlay.GameBoosterOverlayService
 import com.example.shizuku.GameBoostUserService
 import com.example.shizuku.ShizukuDirectShell
 import com.example.ui.GamingUiState
@@ -70,9 +77,28 @@ class MainActivity : ComponentActivity() {
     private var isBindingInProgress = false
     private var hasAutoPromptedPermission = false
     private var permissionRequestResultReceived = false
+    private var isOverlayServiceStarted = false
+    private var isOverlayReceiverRegistered = false
     private var bindTimeoutJob: Job? = null
     private var permissionMonitorJob: Job? = null
     private var binderPollJob: Job? = null
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Overlay foreground service works regardless, notification is optional */ }
+
+    private val overlaySyncReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != GameBoosterOverlayService.ACTION_OVERLAY_STATE_SYNC) return
+            viewModel.syncStateFromInGameOverlay(
+                isSilent = intent.getBooleanExtra(GameBoosterOverlayService.EXTRA_SILENT_MODE, false),
+                showFps = intent.getBooleanExtra(GameBoosterOverlayService.EXTRA_SHOW_FPS, true),
+                enableDnd = intent.getBooleanExtra(GameBoosterOverlayService.EXTRA_DND_ENABLED, false),
+                miuiAntiThrottle = intent.getBooleanExtra(GameBoosterOverlayService.EXTRA_MIUI_ANTI_THROTTLE, true),
+                modeName = intent.getStringExtra(GameBoosterOverlayService.EXTRA_PERFORMANCE_MODE)
+            )
+        }
+    }
 
     private val userServiceArgs by lazy {
         Shizuku.UserServiceArgs(
@@ -151,12 +177,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         viewModel.setShizukuInstalled(isShizukuAppInstalled())
+        viewModel.setHasOverlayPermission(Settings.canDrawOverlays(this))
 
         Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
         Shizuku.addBinderDeadListener(binderDeadListener)
         Shizuku.addRequestPermissionResultListener(requestPermissionResultListener)
 
         refreshShizukuConnectionState()
+        registerOverlaySyncReceiverIfNeeded()
 
         setContent {
             EspaceGamingProTheme {
@@ -189,6 +217,17 @@ class MainActivity : ComponentActivity() {
                     window.attributes = attrs
                 }
 
+                LaunchedEffect(
+                    uiState.isSilentMode,
+                    uiState.showFpsCounter,
+                    uiState.boostOptions.enableDnd,
+                    uiState.selectedGamePackage
+                ) {
+                    if (isOverlayServiceStarted && Settings.canDrawOverlays(this@MainActivity)) {
+                        pushOverlayStateUpdate(GameBoosterOverlayService.ACTION_UPDATE_STATE)
+                    }
+                }
+
                 EspaceGamingProRoot(
                     uiState = uiState,
                     snackbarHostState = snackbarHostState,
@@ -214,6 +253,7 @@ class MainActivity : ComponentActivity() {
                     onUpdateLiveFps = viewModel::updateLiveFps,
                     onSetHudMenuOpen = viewModel::setHudMenuOpen,
                     onToggleSilentMode = viewModel::toggleSilentMode,
+                    onToggleInGameOverlay = ::handleToggleInGameOverlay,
                     onToggleHudDnd = viewModel::toggleHudDnd,
                     onToggleShowFps = viewModel::setShowFpsCounter,
                     onToggleFastAnimations = viewModel::toggleFastAnimations,
@@ -248,6 +288,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        val canDraw = Settings.canDrawOverlays(this)
+        viewModel.setHasOverlayPermission(canDraw)
         viewModel.setShizukuInstalled(isShizukuAppInstalled())
         refreshShizukuConnectionState()
         startBinderPollingIfNeeded()
@@ -262,6 +304,10 @@ class MainActivity : ComponentActivity() {
         bindTimeoutJob?.cancel()
         permissionMonitorJob?.cancel()
         binderPollJob?.cancel()
+        if (isOverlayReceiverRegistered) {
+            runCatching { unregisterReceiver(overlaySyncReceiver) }
+            isOverlayReceiverRegistered = false
+        }
         Shizuku.removeBinderReceivedListener(binderReceivedListener)
         Shizuku.removeBinderDeadListener(binderDeadListener)
         Shizuku.removeRequestPermissionResultListener(requestPermissionResultListener)
@@ -539,7 +585,98 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun registerOverlaySyncReceiverIfNeeded() {
+        if (isOverlayReceiverRegistered) return
+        val filter = IntentFilter(GameBoosterOverlayService.ACTION_OVERLAY_STATE_SYNC)
+        ContextCompat.registerReceiver(
+            this,
+            overlaySyncReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        isOverlayReceiverRegistered = true
+    }
+
+    private fun handleToggleInGameOverlay(enable: Boolean) {
+        if (enable) {
+            if (!Settings.canDrawOverlays(this)) {
+                viewModel.showMessage(getString(R.string.overlay_permission_needed))
+                runCatching {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    ).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(intent)
+                }
+                return
+            }
+            requestPostNotificationsIfNeeded()
+            viewModel.setInGameOverlayEnabled(true)
+            startInGameOverlayService(viewModel.uiState.value.selectedGamePackage)
+            viewModel.showMessage("Menu flottant en jeu activé : glissez depuis le bord gauche.")
+        } else {
+            viewModel.setInGameOverlayEnabled(false)
+            stopInGameOverlayService()
+            viewModel.showMessage("Menu flottant en jeu désactivé.")
+        }
+    }
+
+    private fun requestPostNotificationsIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                runCatching { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+            }
+        }
+    }
+
+    private fun startInGameOverlayService(gamePackage: String?) {
+        if (!Settings.canDrawOverlays(this)) return
+        requestPostNotificationsIfNeeded()
+        val state = viewModel.uiState.value
+        val intent = Intent(this, GameBoosterOverlayService::class.java).apply {
+            action = GameBoosterOverlayService.ACTION_START
+            putExtra(GameBoosterOverlayService.EXTRA_SILENT_MODE, state.isSilentMode)
+            putExtra(GameBoosterOverlayService.EXTRA_SHOW_FPS, state.showFpsCounter)
+            putExtra(GameBoosterOverlayService.EXTRA_DND_ENABLED, state.boostOptions.enableDnd)
+            putExtra(GameBoosterOverlayService.EXTRA_GAME_PACKAGE, gamePackage)
+        }
+        runCatching {
+            ContextCompat.startForegroundService(this, intent)
+            isOverlayServiceStarted = true
+        }
+    }
+
+    private fun pushOverlayStateUpdate(actionName: String) {
+        val state = viewModel.uiState.value
+        val intent = Intent(this, GameBoosterOverlayService::class.java).apply {
+            action = actionName
+            putExtra(GameBoosterOverlayService.EXTRA_SILENT_MODE, state.isSilentMode)
+            putExtra(GameBoosterOverlayService.EXTRA_SHOW_FPS, state.showFpsCounter)
+            putExtra(GameBoosterOverlayService.EXTRA_DND_ENABLED, state.boostOptions.enableDnd)
+            putExtra(GameBoosterOverlayService.EXTRA_GAME_PACKAGE, state.selectedGamePackage)
+        }
+        runCatching { startService(intent) }
+    }
+
+    private fun stopInGameOverlayService() {
+        isOverlayServiceStarted = false
+        val intent = Intent(this, GameBoosterOverlayService::class.java).apply {
+            action = GameBoosterOverlayService.ACTION_STOP
+        }
+        runCatching { startService(intent) }
+    }
+
     private fun launchAppByPackage(pkg: String): Boolean {
+        if (viewModel.uiState.value.isInGameOverlayEnabled && Settings.canDrawOverlays(this)) {
+            startInGameOverlayService(pkg)
+        }
+
         val directIntent = packageManager.getLaunchIntentForPackage(pkg)
         if (directIntent != null) {
             directIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -609,6 +746,7 @@ private fun EspaceGamingProRoot(
     onUpdateLiveFps: (fps: Int, refreshHz: Int) -> Unit,
     onSetHudMenuOpen: (Boolean) -> Unit,
     onToggleSilentMode: (Boolean) -> Unit,
+    onToggleInGameOverlay: (Boolean) -> Unit,
     onToggleHudDnd: (Boolean) -> Unit,
     onToggleShowFps: (Boolean) -> Unit,
     onToggleFastAnimations: (Boolean) -> Unit,
@@ -664,6 +802,7 @@ private fun EspaceGamingProRoot(
                 onUpdateLiveFps = onUpdateLiveFps,
                 onSetHudMenuOpen = onSetHudMenuOpen,
                 onToggleSilentMode = onToggleSilentMode,
+                onToggleInGameOverlay = onToggleInGameOverlay,
                 onToggleHudDnd = onToggleHudDnd,
                 onToggleShowFps = onToggleShowFps,
                 onToggleFastAnimations = onToggleFastAnimations,

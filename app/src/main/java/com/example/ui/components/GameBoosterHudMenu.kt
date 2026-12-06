@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Thermostat
@@ -84,6 +85,7 @@ fun GameBoosterHudMenu(
     onClose: () -> Unit,
     onSelectPerformanceMode: (PerformanceMode) -> Unit,
     onToggleSilentMode: (Boolean) -> Unit,
+    onToggleInGameOverlay: (Boolean) -> Unit,
     onToggleDnd: (Boolean) -> Unit,
     onToggleShowFps: (Boolean) -> Unit,
     onToggleFastAnimations: (Boolean) -> Unit,
@@ -349,6 +351,19 @@ fun GameBoosterHudMenu(
                 }
 
                 // Quick Booster Toggles
+                HudToggleRow(
+                    icon = Icons.Rounded.Layers,
+                    title = if (uiState.hasOverlayPermission) {
+                        stringResource(R.string.hud_ingame_overlay_toggle)
+                    } else {
+                        "${stringResource(R.string.hud_ingame_overlay_toggle)} (Autoriser)"
+                    },
+                    checked = uiState.isInGameOverlayEnabled && uiState.hasOverlayPermission,
+                    accent = ElectricCyan,
+                    onCheckedChange = onToggleInGameOverlay,
+                    tag = "hud_ingame_overlay_switch"
+                )
+
                 HudToggleRow(
                     icon = Icons.Rounded.DoNotDisturbOn,
                     title = stringResource(R.string.hud_dnd_quick),

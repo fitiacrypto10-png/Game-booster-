@@ -45,6 +45,8 @@ data class GamingUiState(
     val isHudMenuOpen: Boolean = false,
     val showFpsCounter: Boolean = true,
     val isSilentMode: Boolean = false,
+    val isInGameOverlayEnabled: Boolean = true,
+    val hasOverlayPermission: Boolean = false,
     val brightnessOverride: Float? = null,
     val fastAnimationsEnabled: Boolean = false,
     val telemetry: LiveTelemetrySnapshot = LiveTelemetrySnapshot(),
@@ -154,6 +156,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setHudMenuOpen(open: Boolean) {
         _uiState.update { it.copy(isHudMenuOpen = open) }
+    }
+
+    fun setHasOverlayPermission(granted: Boolean) {
+        _uiState.update { it.copy(hasOverlayPermission = granted) }
+    }
+
+    fun setInGameOverlayEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(isInGameOverlayEnabled = enabled) }
+    }
+
+    fun syncStateFromInGameOverlay(
+        isSilent: Boolean,
+        showFps: Boolean,
+        enableDnd: Boolean,
+        miuiAntiThrottle: Boolean,
+        modeName: String?
+    ) {
+        val parsedMode = modeName?.let { runCatching { PerformanceMode.valueOf(it) }.getOrNull() }
+        _uiState.update { current ->
+            current.copy(
+                isSilentMode = isSilent,
+                showFpsCounter = showFps,
+                performanceMode = parsedMode ?: current.performanceMode,
+                boostOptions = current.boostOptions.copy(
+                    enableDnd = enableDnd,
+                    miuiAntiThrottle = miuiAntiThrottle
+                )
+            )
+        }
     }
 
     fun setShowFpsCounter(show: Boolean) {
